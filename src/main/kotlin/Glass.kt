@@ -118,7 +118,11 @@ data class GlassStyle(
     /** Modèle optique (C2 noire, phase 18) ; null pour toutes les autres
      *  recettes : shader inchangé. Renderer.kt le renseigne à partir de
      *  VitrailConfig.glassOptics. */
-    val optics: GlassOptics? = null
+    val optics: GlassOptics? = null,
+    /** Biseau métallique des branches d'étoile (B2) ; null pour toutes les
+     *  autres recettes : shader inchangé. Renderer.kt le renseigne à partir
+     *  de RosacePalette.starBevel. */
+    val starBevel: StarBevel? = null
 )
 
 /**
@@ -186,7 +190,8 @@ class ProceduralGlassSystem : GlassSystem {
                 opalescenceStrength = style.opalescenceStrength,
                 c2Shade = style.c2Shade,
                 transmission = style.darkGlassTransmission,
-                optics = style.optics
+                optics = style.optics,
+                starBevel = style.starBevel
             )
             parameter("textureScale", 1.0)   // valeur par défaut (Renderer.kt la fixe pour chaque pièce)
             if (style.darkGlassTransmission) parameter("transmission", 1.0)   // Renderer.kt le fixe pour chaque pièce
@@ -197,6 +202,16 @@ class ProceduralGlassSystem : GlassSystem {
                 parameter("thickDir", Vector2(1.0, 0.0))
                 parameter("thickAmp", 0.0)
                 if (style.optics.clearGlassDarkenOnly) parameter("thickLift", 1.0)
+            }
+            if (style.starBevel != null) {
+                // Biseau des branches d'étoile : Renderer.kt fixe ces valeurs pour chaque pièce.
+                parameter("bevelOn", 0.0)
+                parameter("bevelA", Vector2(0.0, 0.0))
+                parameter("bevelD", Vector2(1.0, 0.0))
+                parameter("bevelShape", Vector2(1.0, 1.0))
+                parameter("bevelShape2", Vector2(0.0, 0.0))
+                parameter("bevelOrigin", Vector2(0.0, 0.0))
+                parameter("bevelSize", Vector2(1.0, 1.0))
             }
             if (style.c2Shade != null) {
                 // Reflet continu (C2 noire) : Renderer.kt fixe ces valeurs pour chaque pièce.
@@ -222,7 +237,8 @@ fun buildGlassFragmentShader(
     opalescenceStrength: Double,
     c2Shade: C2ShadeProgram? = null,
     transmission: Boolean = false,
-    optics: GlassOptics? = null
+    optics: GlassOptics? = null,
+    starBevel: StarBevel? = null
 ): String {
     fun f(x: Double) = String.format(java.util.Locale.ROOT, "%.6f", x)
     val centerW = optics?.centerGlow ?: 1.0
@@ -404,6 +420,7 @@ fun buildGlassFragmentShader(
         light *= 1.0 + p_opalescence * $opalescenceStrength * 0.6;
 
 ${if (c2Shade != null) c2ShadeGlsl(c2Shade) else ""}
+${if (starBevel != null) starBevelGlsl(starBevel) else ""}
 
 
         // --------------------------------------------------
@@ -454,5 +471,34 @@ fun opticsGlsl(o: GlassOptics): String {
         ${if (o.clearGlassDarkenOnly)
         "light *= 1.0 - p_thickAmp * (max(sO, 0.0) + min(sO, 0.0) * p_thickLift);"
     else "light *= 1.0 - p_thickAmp * sO;"}""" else ""}
+    """
+}
+
+
+/** Code GLSL du biseau métallique des branches d'étoile (B2, 26 nov. 2026).
+ *  Position en pixels : p_bevelOrigin + uv × p_bevelSize (y vers le bas).
+ *  p_bevelA : point de l'axe à la base de la branche ; p_bevelD : direction
+ *  de l'axe (vers la pointe) ; p_bevelShape : longueur de la base à la
+ *  pointe, demi-largeur maximale ; p_bevelShape2 : distance de la base à la
+ *  demi-largeur maximale, orientation de la facette « + » vers la lumière
+ *  (−1 à 1). Purement multiplicatif. */
+fun starBevelGlsl(b: StarBevel): String {
+    fun f(x: Double) = String.format(java.util.Locale.ROOT, "%.6f", x)
+    return """
+        // 7. BISEAU METALLIQUE DES BRANCHES D'ETOILE (B2)
+        if (p_bevelOn > 0.5) {
+            vec2 uvB = vec2(uv.x, ${if (b.flipY) "1.0 - uv.y" else "uv.y"});
+            vec2 pB = p_bevelOrigin + uvB * p_bevelSize;
+            vec2 relB = pB - p_bevelA;
+            vec2 nB = vec2(-p_bevelD.y, p_bevelD.x);
+            float sB = dot(relB, p_bevelD);
+            float tB = dot(relB, nB);
+            float wB = p_bevelShape.y * clamp((p_bevelShape.x - sB) / max(p_bevelShape.x - p_bevelShape2.x, 0.001), 0.02, 1.0);
+            float tnB = clamp(tB / wB, -1.0, 1.0);
+            float kB = p_bevelShape2.y;
+            float sgB = clamp(tnB / 0.06, -1.0, 1.0);
+            float hB = (tnB - 0.25 * kB) / ${f(b.ridgeWidth)};
+            light *= 1.0 + ${f(b.facet)} * kB * sgB + ${f(b.ridge)} * exp(-hB * hB);
+        }
     """
 }

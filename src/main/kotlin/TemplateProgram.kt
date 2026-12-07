@@ -788,18 +788,25 @@ fun main() = application {
         //   RosacePalettes.VERT_A, VERT_B1, VERT_B2, VERT_C
         //                                   — vert émeraude et forêt, or pâle (Temps ordinaire)
         //                                     [validées] : une par dessin (B2 : médaillon étoilé)
-        //   RosacePalettes.VERT_C2          — vert, C2 croix fleurie : croix forêt (V2) [provisoire]
+        //   RosacePalettes.VERT_C2          — vert, C2 croix fleurie : émeraude et forêt, or soutenu,
+        //                                     croix non éclairée, lumière 15 [validée le 25 nov.]
         //   RosacePalettes.NOEL_A, NOEL_B1, NOEL_B2, NOEL_C
         //                                   — blanc, ivoire et or (Noël) [validées] : une par dessin,
         //                                     à associer au dessin du même nom (B2 : médaillon étoilé)
         //   RosacePalettes.ROUGE_A, ROUGE_B1, ROUGE_B2, ROUGE_C
         //                                   — rouge « feu au centre » (Passion, Pentecôte, apôtres,
-        //                                     martyrs) [validées] : une par dessin (B2 : médaillon étoilé)
-        //   RosacePalettes.ROUGE_C2         — rouge, C2 croix fleurie : croix grenat (R3) [provisoire]
-        //   RosacePalettes.VIOLET_A, VIOLET_B1, VIOLET_B2, VIOLET_C
-        //                                   — violet indigo et argent (Avent, Carême) [validées] :
-        //                                     une par dessin (B2 : médaillon étoilé)
-        //   RosacePalettes.NOIR_BLEUTE_A, _B1, _B2, _C
+        //                                     martyrs) [validées] : une par dessin (B2 : médaillon étoilé) ;
+        //                                     A, B1, B2 « éclat » depuis le 26 nov. (lumière 10, or soutenu,
+        //                                     ambres ravivés, étoile de B2 tout ambre) ; versions du
+        //                                     4 nov. : ROUGE_A_4NOV, ROUGE_B1_4NOV, ROUGE_B2_4NOV
+        //   RosacePalettes.ROUGE_C2         — rouge rubis, C2 croix fleurie : flammes d'or, plomb #1C1818 [validée 25 nov.]
+        //   RosacePalettes.VIOLET_A, VIOLET_B1, VIOLET_B2
+        //                                   — violet royal et or (Avent, Carême) [validées 30 nov.] :
+        //                                     une par dessin (B2 : médaillon étoilé) ; C2 : VIOLET_C2 ;
+        //                                     ancien violet indigo et argent : VIOLET_A_6NOV, _B1_6NOV,
+        //                                     _B2_6NOV ; VIOLET_C (ancienne rosace C)
+        //   RosacePalettes.NOIR_BLEUTE_A, _B1, _B2, _C   (B2 « argent dans la nuit » depuis le 26 nov. ;
+        //                                     version du 8 nov. : NOIR_BLEUTE_B2_8NOV)
         //                                   — noir gris bleuté et argent (Toussaint, défunts ;
         //                                     monochrome, gothique) [validées] : une par dessin
         //                                     (B2 : médaillon étoilé)
@@ -809,7 +816,7 @@ fun main() = application {
         //                                   — bleu marial « majesté et lumière » [validées] :
         //                                     une par dessin (B2 : médaillon étoilé)
         //   RosacePalettes.MARIAL_C         — bleu marial, C : croix bleu profond [à valider]
-        //   RosacePalettes.MARIAL_C2        — bleu marial PROVISOIRE pour C2 (croix fleurie), lumière 20 :
+        //   RosacePalettes.MARIAL_C2        — bleu marial PROVISOIRE pour C2 (croix fleurie), lumière 20, or soutenu :
         //                                     sert à juger le dessin, pas une palette validée
         //   RosacePalettes.EMERALD_DEPTHS   — émeraude et or
         //   RosacePalettes.OCEAN_REVERIE    — sarcelle et vert d'eau
@@ -835,6 +842,16 @@ fun main() = application {
             glassStyle = if (softGlass) config.glassStyle.copy(textureStrength = 0.10, streakStrength = 0.08, opalescenceStrength = 0.10)
             else config.glassStyle.copy(opalescenceStrength = 0.05),
             rosacePalette = if (stoneOverride != null) rosacePaletteChoice.copy(stone = stoneOverride) else rosacePaletteChoice,
+            // <-- swap ici : lumière directionnelle de la rosace (haut gauche
+            // plus clair, bas droite plus sombre), en centièmes de clarté au
+            // bord : null = celle de la palette (20 pour MARIAL_C2 et
+            // VERT_C2, 24 pour les mariales A/B1/B2, 0 pour les autres) ;
+            // un nombre (0.0, 10.0, 20.0…) la remplace, pour tous les dessins.
+            rosaceLight = null,
+            // Dessin C2 « Croix fleurie » : extrémités droites des plombs épais
+            // qui s'arrêtent sur un plomb plus fin (sinon les bords de la croix
+            // débordent dans l'hostie). Les autres dessins ne changent pas.
+            trimLeadEnds = rosaceDesign is CrossFlowerRosaceCompositionSystem,
             bay = null,
             printFormat = PrintFormat(300.0, 300.0, 300.0)
         )
@@ -1085,9 +1102,85 @@ fun main() = application {
                 exportC2NoirPhase23c(drawer, config, width.toDouble())
             }
             if (it.name == "f") {
-                // C2 noire, phase 24 : versions finales OG, V1 et SN dans
-                // exports/c2noir_finales/.
-                exportC2NoirPhase24(drawer, config, width.toDouble())
+                // C2 noire, phase 25 : V1-BC avec une croix plus foncée,
+                // trois rendus dans exports/c2noir_finales/. (La touche « f »
+                // servait à la phase 24, remplacée par la phase 24 ter, touche
+                // « a » ; exportC2NoirPhase24 reste disponible dans le code.)
+                exportC2NoirPhase25(drawer, config, width.toDouble())
+            }
+            if (it.name == "d") {
+                // Palette rose Laetare / Gaudete VALIDÉE (7 déc. 2026) :
+                // A, B1, B2 (ROSE_FINALE) et C2 (ROSE_C2), dans
+                // exports/rose_finale/. (Étapes 1 à 50 :
+                // ROSE_ABX_PISTES_1 à _50 ; Z1 zoomée : ROSE_ABX_ZOOM_37 ; C2 :
+                // ROSE_C2_PISTES_1 à _10.)
+                val starRose = OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_STAR, rosaceRotations)
+                val dessinsRose = mapOf(
+                    "A" to MedievalRosaceCompositionSystem(rotations = rosaceRotations) as CompositionSystem,
+                    "B1" to OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_ALMONDS, rosaceRotations) as CompositionSystem,
+                    "B2" to starRose as CompositionSystem)
+                exportRosaceSeries(drawer, rosaceDesignRecipe, width.toDouble(),
+                    RosacePalettes.ROSE_FINALE
+                        .map { (nom, dessin, palette) -> Triple(nom, dessinsRose.getValue(dessin), palette) },
+                    "exports/rose_finale")
+                exportC2GreenFamilies(drawer, config, width.toDouble(),
+                    listOf("ROSE_C2" to RosacePalettes.ROSE_C2), "exports/rose_finale")
+                /*
+                // Palette blanc, ivoire et or (Noël) validée : A, B1, B2 (11 nov.)
+                // et C2 (1er déc. 2026, rendu D5), dans exports/noel_valides/.
+                // La C2 porte elle-même sa texture de verre (0,13) et l'épaisseur
+                // de ses plombs fins (1,2) : RosacePalette.glassTexture et
+                // fineLeadFactor. Les listes d'essais NOEL_C2_PISTES_1 … _21 ont
+                // été retirées du code.
+                val starNoel = OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_STAR, rosaceRotations)
+                exportRosaceSeries(drawer, rosaceDesignRecipe, width.toDouble(), listOf(
+                    Triple("NOEL_A", MedievalRosaceCompositionSystem(rotations = rosaceRotations) as CompositionSystem, RosacePalettes.NOEL_A),
+                    Triple("NOEL_B1", OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_ALMONDS, rosaceRotations) as CompositionSystem, RosacePalettes.NOEL_B1),
+                    Triple("NOEL_B2", starNoel as CompositionSystem, RosacePalettes.NOEL_B2)),
+                    "exports/noel_valides")
+                exportC2GreenFamilies(drawer, config, width.toDouble(),
+                    listOf("NOEL_C2" to RosacePalettes.NOEL_C2), "exports/noel_valides")
+                */
+                /*
+                // Palette violette validée (30 nov. 2026) : violet royal et or
+                // pour A, B1, B2 et la C2 (VIOLET_C2, 29 nov.), dans
+                // exports/violet_valides/. Les listes d'essais
+                // VIOLET_ROYAL_ABX_PISTES_1 … _18 ont été retirées du code.
+                val star = OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_STAR, rosaceRotations)
+                exportRosaceSeries(drawer, rosaceDesignRecipe, width.toDouble(), listOf(
+                    Triple("VIOLET_A", MedievalRosaceCompositionSystem(rotations = rosaceRotations) as CompositionSystem, RosacePalettes.VIOLET_A),
+                    Triple("VIOLET_B1", OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_ALMONDS, rosaceRotations) as CompositionSystem, RosacePalettes.VIOLET_B1),
+                    Triple("VIOLET_B2", star as CompositionSystem, RosacePalettes.VIOLET_B2)),
+                    "exports/violet_valides")
+                exportC2GreenFamilies(drawer, config, width.toDouble(),
+                    listOf("VIOLET_C2" to RosacePalettes.VIOLET_C2), "exports/violet_valides")
+                */
+                /*
+                // Rendus de contrôle des palettes validées, dans
+                // exports/controle_valides/ : rouges A, B1, B2 « éclat », noir
+                // bleuté B2 « argent dans la nuit », et C2 bleue, verte, rouge,
+                // violette (validée le 29 nov. 2026 après 26 étapes ; les listes
+                // d'exploration VIOLET_C2_PISTES… ont été retirées du code).
+                val star = OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_STAR, rosaceRotations)
+                val designs = listOf(
+                    Triple("ROUGE_A", MedievalRosaceCompositionSystem(rotations = rosaceRotations) as CompositionSystem, RosacePalettes.ROUGE_A),
+                    Triple("ROUGE_B1", OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_ALMONDS, rosaceRotations) as CompositionSystem, RosacePalettes.ROUGE_B1),
+                    Triple("ROUGE_B2", star as CompositionSystem, RosacePalettes.ROUGE_B2),
+                    Triple("NOIR_BLEUTE_B2", star as CompositionSystem, RosacePalettes.NOIR_BLEUTE_B2))
+                exportRosaceSeries(drawer, rosaceDesignRecipe, width.toDouble(), designs, "exports/controle_valides")
+                exportC2GreenFamilies(drawer, config, width.toDouble(),
+                    listOf("MARIAL_C2" to RosacePalettes.MARIAL_C2, "VERT_C2" to RosacePalettes.VERT_C2,
+                        "ROUGE_C2" to RosacePalettes.ROUGE_C2, "VIOLET_C2" to RosacePalettes.VIOLET_C2),
+                    "exports/controle_valides")
+                // Détails à la taille d'impression (exportC2Details, C2Noir.kt) :
+                // exportC2Details(drawer, config, width.toDouble(), listOf("VIOLET_C2" to RosacePalettes.VIOLET_C2),
+                //     "exports/details_70cm", 8268, crossFor = setOf("VIOLET"))
+                */
+            }
+            if (it.name == "a") {
+                // C2 noire, phase 24 ter : versions finales, plombs de la
+                // croix corrigés sur l'hostie, dans exports/c2noir_finales/.
+                exportC2NoirPhase24c(drawer, config, width.toDouble())
             }
         }
 

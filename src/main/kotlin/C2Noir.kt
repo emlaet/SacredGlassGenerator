@@ -1500,6 +1500,88 @@ object C2NoirGlassStudy {
         return listOf("P24-OG-finale" to og, "P24-V1-finale" to v1, "P24-SN-finale" to sn)
     }
 
+    // ---- phase 24 bis : corps des pétales de V1 dans la famille bleu-noir (24 nov.)
+    //
+    // Dans P24-V1, le corps graphite des pétales paraissait beige-brun. Aucun
+    // pixel n'est réellement chaud : le corps du fond C (#313437 / #2A2C2F,
+    // C/L 0,021) est presque neutre, et il l'est deux fois plus qu'en phase 22
+    // (corps rendu C/L 0,011 au lieu d'environ 0,022), alors que le fond, la
+    // croix et le givre qui l'entourent sont bleutés : par contraste simultané,
+    // le gris neutre se lit chaud. On garde les clartés du corps et l'on ne
+    // change que sa teinte (254°, celle du fond) et sa saturation relative :
+    //  0,040 : corps rendu à peu près aussi froid que la croix et le givre ;
+    //  0,052 : saturation relative des tons du fond (même famille exacte).
+    fun phase24b(base: VitrailConfig): List<Pair<String, VitrailConfig>> = listOf(0.040 to "040", 0.052 to "052").map { (cl, tag) ->
+        val body = retintPair(P21_V1_C_BODY, cl, 254.0)
+        "P24b-V1-corps-bleu-noir-$tag" to p21V1(base, "P24b-V1-$tag", P21B_V1_C, P21_V1_C_RADIAL, body, P21_V1_C_GRADIENT)
+            .copy(leadJoints = P22B_JOINTS, pieceTweaks = P22_V1_BODY + p22cHost(P22C_HOST_NEUTRAL))
+    }
+
+    // ---- phase 24 ter : plombs de la croix sur le cercle de l'hostie (24 nov.)
+    //
+    // Les bords de la croix (plomb 2,2) s'arrêtent au milieu du cercle de
+    // l'hostie (plomb 1,2) : leur extrémité ronde (rayon 1,1) débordait de
+    // 0,5 largeur de plomb dans l'hostie, et la soudure, calibrée sur le
+    // plomb épais, davantage. Ici : extrémité droite à cet endroit seulement
+    // (trimLeadEnds) et pas de soudure sur ces huit points (skipThinEnds).
+    // Tout le reste est identique aux trois versions finales.
+    val P24C_JOINTS = P22B_JOINTS.copy(skipThinEnds = true)
+    fun phase24c(base: VitrailConfig): List<Pair<String, VitrailConfig>> {
+        val og = phase24(base).first { it.first == "P24-OG-finale" }.second
+        val sn = phase24(base).first { it.first == "P24-SN-finale" }.second
+        val v1 = phase24b(base).first { it.first == "P24b-V1-corps-bleu-noir-040" }.second
+        return listOf("P24c-OG-finale" to og, "P24c-V1-finale" to v1, "P24c-SN-finale" to sn).map { (id, cfg) ->
+            id to cfg.copy(trimLeadEnds = true, leadJoints = P24C_JOINTS)
+        }
+    }
+
+    // ---- phase 25 : V1-BC avec une croix plus foncée (24 nov.)
+    //
+    // V1-BC retenue pour la palette noire, mais sa croix argent (0,76) est
+    // claire, alors que les autres palettes de C2 ont une croix profonde.
+    // Base : P24c-V1-finale ; seule la croix change (cœur et bras identiques,
+    // extrémité dans la bordure un peu plus sombre, sans grain), toujours dans
+    // la famille bleu-noir du fond (teinte 254°, saturation relative 0,052).
+    // La croix ne doit pas croiser la valeur du fond (0,27 à 0,30 rendu) ni
+    // de la bordure (0,24) : soit nettement plus sombre, soit nettement plus
+    // claire.
+    //  noire          : 0,16 / 0,13, verre épais comme la croix du Soleil noir
+    //                   (épaisseur ×3, texture ×2), sans lumière de l'hostie ;
+    //  noire-lumiere  : idem, avec la lumière de l'hostie qui éclaire la base
+    //                   des bras (+0,08 au centre, comme l'argent actuel) ;
+    //  ardoise        : 0,42 / 0,36, entre le fond et le corps des pétales.
+    private fun p25V1(base: VitrailConfig, id: String, arm: Double, tip: Double, glow: Double, glassCross: Boolean): VitrailConfig {
+        val v1 = phase24c(base).first { it.first == "P24c-V1-finale" }.second
+        val tweaks = if (glassCross) v1.pieceTweaks + ("cross" to PieceTweak(thicknessScale = 3.0, textureScale = 2.0)) else v1.pieceTweaks
+        return withObsidian(v1.copy(pieceTweaks = tweaks), id) {
+            it.copy(crossColors = listOf(blueBlack(arm), blueBlack(arm), blueBlack(tip)), crossGlow = C2Glow(glow, 0.6), crossGrain = 0.0)
+        }
+    }
+
+    /** Phase 25 (touche « f ») : trois rendus de V1-BC. */
+    fun phase25(base: VitrailConfig): List<Pair<String, VitrailConfig>> = listOf(
+        "P25-V1-croix-noire" to p25V1(base, "P25-V1-noire", 0.16, 0.13, 0.0, true),
+        "P25-V1-croix-noire-lumiere" to p25V1(base, "P25-V1-noire-lumiere", 0.16, 0.13, 0.08, true),
+        "P25-V1-croix-ardoise" to p25V1(base, "P25-V1-ardoise", 0.42, 0.36, 0.0, false))
+
+    // ---- lumière directionnelle sur la C2 noire (24 nov.)
+    //
+    // VitrailConfig.rosaceLight (Renderer.kt) : la lumière des palettes
+    // (RosacePalette.lightAmount) devient réglable pour toutes les rosaces.
+    // Sur la noire retenue (P25-V1-croix-noire-lumiere), elle s'ajoute à ses
+    // couleurs : quart haut gauche plus clair, quart bas droit plus sombre,
+    // si bien que les quatre pétales diffèrent légèrement. Valeurs faibles :
+    // sur un fond à 0,30, 10 donne environ 0,20 à 0,40 d'un bord à l'autre.
+    fun lightStudy(base: VitrailConfig): List<Pair<String, VitrailConfig>> {
+        val noir = phase25(base).first { it.first == "P25-V1-croix-noire-lumiere" }.second
+        val vert = blueReference(base).let { it.copy(rosacePalette = RosacePalettes.VERT_C2,
+            leadStyle = it.leadStyle.copy(color = RosacePalettes.VERT_C2.lead), trimLeadEnds = true) }
+        return listOf(
+            "L-vert-VERT_C2" to vert,
+            "L-noir-lumiere-05" to noir.copy(rosaceLight = 5.0),
+            "L-noir-lumiere-10" to noir.copy(rosaceLight = 10.0))
+    }
+
     /** Phase 21 (touche « k ») : neuf rendus, A / B / C pour chaque famille. */
     fun phase21(base: VitrailConfig): List<Pair<String, VitrailConfig>> = listOf(
         "P21-OG-A-noir-strict" to p21OG(base, "P21-OG-A", null, 0.0),
@@ -1766,5 +1848,154 @@ fun exportC2NoirPhase24(drawer: Drawer, base: VitrailConfig, referenceWidth: Dou
         val px = cfg.printFormat?.widthPx ?: 3543
         val py = cfg.printFormat?.heightPx ?: 3543
         exportHighResolution(drawer, cfg, px, py, referenceWidth, outputFile = File(dir, "$id.png"))
+    }
+}
+
+/** Phase 24 bis (touche « d ») : deux rendus de V1 dans exports/c2noir_finales/<identifiant>.png. */
+fun exportC2NoirPhase24b(drawer: Drawer, base: VitrailConfig, referenceWidth: Double): List<File> {
+    val dir = File("exports/c2noir_finales").apply { mkdirs() }
+    return C2NoirGlassStudy.phase24b(base).map { (id, cfg) ->
+        val px = cfg.printFormat?.widthPx ?: 3543
+        val py = cfg.printFormat?.heightPx ?: 3543
+        exportHighResolution(drawer, cfg, px, py, referenceWidth, outputFile = File(dir, "$id.png"))
+    }
+}
+
+/** Phase 24 ter (touche « a ») : trois versions finales corrigées dans exports/c2noir_finales/<identifiant>.png. */
+fun exportC2NoirPhase24c(drawer: Drawer, base: VitrailConfig, referenceWidth: Double): List<File> {
+    val dir = File("exports/c2noir_finales").apply { mkdirs() }
+    return C2NoirGlassStudy.phase24c(base).map { (id, cfg) ->
+        val px = cfg.printFormat?.widthPx ?: 3543
+        val py = cfg.printFormat?.heightPx ?: 3543
+        exportHighResolution(drawer, cfg, px, py, referenceWidth, outputFile = File(dir, "$id.png"))
+    }
+}
+
+/** Phase 25 (touche « f ») : trois rendus de V1-BC dans exports/c2noir_finales/<identifiant>.png. */
+fun exportC2NoirPhase25(drawer: Drawer, base: VitrailConfig, referenceWidth: Double): List<File> {
+    val dir = File("exports/c2noir_finales").apply { mkdirs() }
+    return C2NoirGlassStudy.phase25(base).map { (id, cfg) ->
+        val px = cfg.printFormat?.widthPx ?: 3543
+        val py = cfg.printFormat?.heightPx ?: 3543
+        exportHighResolution(drawer, cfg, px, py, referenceWidth, outputFile = File(dir, "$id.png"))
+    }
+}
+
+/** Lumière directionnelle (touche « d ») : VERT_C2 (contrôle : identique au
+ *  rendu V1-B-vert-famille-G1) et la C2 noire retenue avec rosaceLight 5 et
+ *  10, dans exports/c2lumiere/<identifiant>.png. */
+fun exportRosaceLightStudy(drawer: Drawer, base: VitrailConfig, referenceWidth: Double): List<File> {
+    val dir = File("exports/c2lumiere").apply { mkdirs() }
+    return C2NoirGlassStudy.lightStudy(base).map { (id, cfg) ->
+        val px = cfg.printFormat?.widthPx ?: 3543
+        val py = cfg.printFormat?.heightPx ?: 3543
+        exportHighResolution(drawer, cfg, px, py, referenceWidth, outputFile = File(dir, "$id.png"))
+    }
+}
+
+/** Familles candidates pour la C2 verte (touche « d ») : huit rendus dans
+ *  exports/c2vert_familles/<identifiant>.png, dans les conditions de la
+ *  rosace bleue de référence (plombs corrigés sur l'hostie). */
+fun exportC2GreenFamilies(drawer: Drawer, base: VitrailConfig, referenceWidth: Double,
+                          palettes: List<Pair<String, RosacePalette>>,
+                          folder: String): List<File> {
+    val dir = File(folder).apply { mkdirs() }
+    val ref = C2NoirGlassStudy.blueReference(base)
+    return palettes.map { (id, p) ->
+        val cfg = ref.copy(rosacePalette = p, leadStyle = ref.leadStyle.copy(color = p.lead), trimLeadEnds = true)
+        val px = cfg.printFormat?.widthPx ?: 3543
+        val py = cfg.printFormat?.heightPx ?: 3543
+        exportHighResolution(drawer, cfg, px, py, referenceWidth, outputFile = File(dir, "$id.png"))
+    }
+}
+
+
+/** Exporte des rosaces de dessins quelconques (A, B1, B2, C, C2…) dans la
+ *  recette des rosaces de TemplateProgram (rosaceDesignRecipe), chacune avec
+ *  son dessin et sa palette ; plomb de la palette ; extrémités de plombs
+ *  corrigées pour C2 seulement. Fichiers : <folder>/<identifiant>.png. */
+fun exportRosaceSeries(drawer: Drawer, recipe: VitrailConfig, referenceWidth: Double,
+                       items: List<Triple<String, CompositionSystem, RosacePalette>>,
+                       folder: String): List<File> {
+    val dir = File(folder).apply { mkdirs() }
+    return items.map { (id, design, p) ->
+        val cfg = recipe.copy(compositionSystem = design, rosacePalette = p,
+            leadStyle = recipe.leadStyle.copy(color = p.lead),
+            trimLeadEnds = design is CrossFlowerRosaceCompositionSystem)
+        val px = cfg.printFormat?.widthPx ?: 3543
+        val py = cfg.printFormat?.heightPx ?: 3543
+        exportHighResolution(drawer, cfg, px, py, referenceWidth, outputFile = File(dir, "$id.png"))
+    }
+}
+
+/** Rosace A « zoomée » (rose, étape 37, 6 déc. 2026) : seul l'intérieur de la
+ *  rosace médiévale (jusqu'aux lobes et grands écoinçons, rayon 0,5896) est
+ *  gardé et remplit le cadre, comme une rosace à part entière. Le dessin est
+ *  rendu agrandi (sizeRatio = 0,96 / zoom) avec la même épaisseur de plomb et
+ *  le même grain de verre qu'un export normal ; puis, au-delà du milieu de
+ *  l'anneau de pierre (rayon innerStone), tout est repeint en pierre jusqu'au
+ *  rayon zoom, cerclé d'un trait de plomb, et rendu transparent au-delà.
+ *  zoom = 0,5896 / 0,9525 = 0,619 : la bande de pierre extérieure garde la
+ *  même proportion que dans la rosace complète. Ne change rien aux autres
+ *  exports. */
+fun exportRosaceZoomSeries(drawer: Drawer, recipe: VitrailConfig, referenceWidth: Double,
+                           items: List<Pair<String, RosacePalette>>, folder: String,
+                           zoom: Double = 0.619, innerStone: Double = 0.600, rotations: Int = 12): List<File> {
+    val dir = File(folder).apply { mkdirs() }
+    val design = MedievalRosaceCompositionSystem(rotations = rotations, sizeRatio = 0.96 / zoom)
+    return items.map { (id, p) ->
+        val cfg = recipe.copy(compositionSystem = design, rosacePalette = p, leadStyle = recipe.leadStyle.copy(color = p.lead))
+        val px = cfg.printFormat?.widthPx ?: 3543
+        val py = cfg.printFormat?.heightPx ?: 3543
+        val f = exportHighResolution(drawer, cfg, px, py, referenceWidth, outputFile = File(dir, "$id.png"))
+        val img = javax.imageio.ImageIO.read(f)
+        val out = java.awt.image.BufferedImage(img.width, img.height, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        val cx = img.width / 2.0; val cy = img.height / 2.0
+        val unit = 0.5 * min(img.width, img.height) * 0.96 / zoom
+        val rIn = innerStone * unit; val rOut = zoom * unit
+        val rimW = max(3.0, 0.0028 * img.width)
+        fun argb(c: ColorRGBa, a: Double) = ((a * 255).roundToInt().coerceIn(0, 255) shl 24) or
+                ((c.r * 255).roundToInt().coerceIn(0, 255) shl 16) or ((c.g * 255).roundToInt().coerceIn(0, 255) shl 8) or (c.b * 255).roundToInt().coerceIn(0, 255)
+        val st = p.stone; val ld = p.lead
+        for (y in 0 until img.height) for (x in 0 until img.width) {
+            val r = hypot(x + 0.5 - cx, y + 0.5 - cy)
+            out.setRGB(x, y, when {
+                r < rIn -> img.getRGB(x, y)
+                r < rOut - rimW / 2 -> argb(st, 1.0)
+                r < rOut + rimW / 2 -> argb(ld, 1.0)
+                r < rOut + rimW / 2 + 1 -> argb(ld, rOut + rimW / 2 + 1 - r)
+                else -> 0
+            })
+        }
+        javax.imageio.ImageIO.write(out, "png", f)
+        f
+    }
+}
+
+/** Détails à la taille d'impression (violet C2, étape 25, 29 nov. 2026) :
+ *  chaque palette est rendue en sizePx × sizePx (8268 px = 70 cm à 300 ppp),
+ *  puis on en découpe, à 100 %, le pétale en haut à gauche et, pour les
+ *  identifiants qui contiennent l'une des clés de crossFor, le bras haut de la
+ *  croix avec son accent d'or. Le rendu complet est supprimé ensuite (plusieurs
+ *  dizaines de Mo), sauf si keepFull. Même rendu que exportC2GreenFamilies. */
+fun exportC2Details(drawer: Drawer, base: VitrailConfig, referenceWidth: Double,
+                    palettes: List<Pair<String, RosacePalette>>, folder: String,
+                    sizePx: Int = 8268, crossFor: Set<String> = emptySet(),
+                    keepFull: Boolean = false): List<File> {
+    val dir = File(folder).apply { mkdirs() }
+    val ref = C2NoirGlassStudy.blueReference(base)
+    return palettes.flatMap { (id, p) ->
+        val cfg = ref.copy(rosacePalette = p, leadStyle = ref.leadStyle.copy(color = p.lead), trimLeadEnds = true)
+        val full = exportHighResolution(drawer, cfg, sizePx, sizePx, referenceWidth, outputFile = File(dir, "$id-complet.png"))
+        val img = javax.imageio.ImageIO.read(full)
+        fun crop(nom: String, x0: Double, y0: Double, x1: Double, y1: Double): File {
+            val sub = img.getSubimage((x0 * img.width).roundToInt(), (y0 * img.height).roundToInt(),
+                ((x1 - x0) * img.width).roundToInt(), ((y1 - y0) * img.height).roundToInt())
+            return File(dir, "$id-$nom.png").also { javax.imageio.ImageIO.write(sub, "png", it) }
+        }
+        val out = mutableListOf(crop("petale", 0.17, 0.17, 0.45, 0.45))
+        if (crossFor.any { it in id }) out += crop("croix", 0.40, 0.02, 0.60, 0.30)
+        if (!keepFull) full.delete()
+        out
     }
 }

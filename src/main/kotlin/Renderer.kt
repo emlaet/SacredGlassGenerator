@@ -151,6 +151,19 @@ data class VitrailConfig(
     val pieceTweaks: Map<String, PieceTweak> = emptyMap(),
     /** Phase 22 : soudures aux croisements des plombs (RosaceDetails.kt). */
     val leadJoints: LeadJoints? = null,
+    /** Rosace : plombs épais terminés par une extrémité droite là où ils
+     *  s'arrêtent sur un plomb plus fin (l'extrémité ronde débordait, par
+     *  exemple dans l'hostie de C2). false = rendu antérieur. Phase 24 ter. */
+    val trimLeadEnds: Boolean = false,
+    /** Rosaces : lumière directionnelle (haut gauche → bas droite), pour
+     *  TOUTES les rosaces (médiévale, amandes, étoilée, contemporaines, C2
+     *  noire, rayonnante, dessins futurs). En centièmes de clarté OKLab au
+     *  bord (20 = environ ±0,20 ; 0 = aucune). null = la lumière propre à la
+     *  palette (RosacePalette.lightAmount : 20 pour MARIAL_C2 et VERT_C2, 24
+     *  pour les mariales A/B1/B2, 0 pour les autres). Une valeur remplace
+     *  celle de la palette ; pour la C2 noire et la rosace rayonnante (qui
+     *  n'ont pas de RosacePalette), elle s'ajoute à leurs couleurs. */
+    val rosaceLight: Double? = null,
     /** Phase 22 : grisaille sur le verre givré des pétales (RosaceDetails.kt). */
     val petalGrisaille: PetalGrisaille? = null
 )
@@ -208,15 +221,29 @@ fun tileSizeOf(guide: CompositionGuide): Vector2? = when (guide) {
 // Les tirages aléatoires (composition, segmentation, palette, etc.)
 // sont faits par generateVitrail, plus bas dans ce fichier ;
 // renderVitrail ne fait que dessiner.
+/** Réglages de rendu portés par la palette de rosace (RosacePalette.
+ *  glassTexture, fineLeadFactor ; Noël C2, 1er déc. 2026) : ils ne
+ *  s'appliquent que si la recette ne les fixe pas déjà. Sans eux (toutes les
+ *  autres palettes), la recette est inchangée. */
+fun VitrailConfig.avecReglagesDePalette(): VitrailConfig {
+    var c = this
+    rosacePalette.glassTexture?.let { t ->
+        if (glassStyle.textureStrength == GlassStyle().textureStrength) c = c.copy(glassStyle = c.glassStyle.copy(textureStrength = t)) }
+    rosacePalette.fineLeadFactor?.let { f ->
+        if (fineLeadJointFactor == null && fineLeadNervureFactor == null) c = c.copy(fineLeadJointFactor = f, fineLeadNervureFactor = f) }
+    return c
+}
+
 fun renderVitrail(
     targetDrawer: Drawer,
-    config: VitrailConfig,
+    recette: VitrailConfig,
     canvasWidth: Double,
     canvasHeight: Double,
     requestedPixelScale: Double,
     /** true à l'export (fond transparent) : voir rosaceClearGlass. */
     transparentBackground: Boolean = false
 ) {
+    val config = recette.avecReglagesDePalette()
 
     // Baie : l'échelle du plomb suit la largeur de la BAIE (voir
     // bayPixelScale, Bay.kt), pas celle du canevas.
@@ -252,6 +279,9 @@ fun renderVitrail(
     var glassStyleUsed = if (c2Shade != null) config.glassStyle.copy(c2Shade = c2Shade) else config.glassStyle
     if (config.darkGlassTransmission != null) glassStyleUsed = glassStyleUsed.copy(darkGlassTransmission = true)
     if (config.glassOptics != null) glassStyleUsed = glassStyleUsed.copy(optics = config.glassOptics)
+    // Biseau métallique des branches d'étoile (B2), porté par la palette.
+    val starBevel = if (guide is RosaceGuide) config.rosacePalette.starBevel else null
+    if (starBevel != null) glassStyleUsed = glassStyleUsed.copy(starBevel = starBevel)
     val glassShadeStyle = config.glassSystem.createShadeStyle(glassStyleUsed)
 
     val edgeCurveCache = mutableMapOf<String, EdgeCurve>()
@@ -349,7 +379,14 @@ fun renderVitrail(
             guide.unitPieces.getOrNull(index)?.role?.let { config.pieceTweaks[it] }
                 ?.takeIf { t -> t.maxLightness == null || OkLab.toLab(cellColors[index])[0] <= t.maxLightness }
         else null
-        val pieceColor = tweak?.color?.let { ColorRGBa.fromHex(it) } ?: cellColors[index]
+        // Couleur imposée par un réglage de rôle : elle reçoit aussi la
+        // lumière directionnelle si rosaceLight est donnée (sinon inchangée).
+        val pieceColor = tweak?.color?.let { hex ->
+            val col = ColorRGBa.fromHex(hex)
+            val light = config.rosaceLight
+            val unit = if (guide is RosaceGuide) guide.unitPieces.getOrNull(index) else null
+            if (light != null && unit != null) rosaceDirectionalLight(col, unit.polygon, light) else col
+        } ?: cellColors[index]
 
         targetDrawer.fill = pieceColor
         targetDrawer.stroke = null
@@ -397,6 +434,31 @@ fun renderVitrail(
             glassShadeStyle.parameter("thickDir", dir)
             glassShadeStyle.parameter("thickAmp", if (o.thickness) (amp * o.thicknessScale * (tweak?.thicknessScale ?: 1.0)).coerceAtMost(0.6) else 0.0)
             if (o.clearGlassDarkenOnly) glassShadeStyle.parameter("thickLift", thicknessLift(pieceColor))
+        }
+        // Biseau des branches d'étoile (B2) : axe et profil de la branche, en
+        // pixels, calculés sur la pièce dessinée (axe radial, branche symétrique).
+        if (starBevel != null && guide is RosaceGuide) {
+            val role = guide.unitPieces.getOrNull(index)?.role ?: ""
+            if (role.endsWith("@branchAxis") || role.endsWith("@branchAxisShade")) {
+                val center = Vector2(guide.center.x + frameOffset.x, guide.center.y + frameOffset.y)
+                val d = (polygonCentroid(cell) - center).normalized
+                val n = Vector2(-d.y, d.x)
+                val ss = cell.map { (it - center).dot(d) }
+                val tt = cell.map { (it - center).dot(n) }
+                val sMin = ss.min(); val sMax = ss.max()
+                val iw = tt.indices.maxByOrNull { kotlin.math.abs(tt[it]) } ?: 0
+                val w0 = kotlin.math.abs(tt[iw])
+                val l = Vector2(glassStyleUsed.lightDirection.x, glassStyleUsed.lightDirection.y).normalized
+                glassShadeStyle.parameter("bevelOn", 1.0)
+                glassShadeStyle.parameter("bevelA", center + d * sMin)
+                glassShadeStyle.parameter("bevelD", d)
+                glassShadeStyle.parameter("bevelShape", Vector2(sMax - sMin, maxOf(w0, 1e-3)))
+                glassShadeStyle.parameter("bevelShape2", Vector2(ss[iw] - sMin, n.dot(l)))
+                glassShadeStyle.parameter("bevelOrigin", Vector2(bounds.corner.x, bounds.corner.y))
+                glassShadeStyle.parameter("bevelSize", Vector2(bounds.width, bounds.height))
+            } else {
+                glassShadeStyle.parameter("bevelOn", 0.0)
+            }
         }
         targetDrawer.shadeStyle = glassShadeStyle
 
@@ -482,7 +544,8 @@ fun renderVitrail(
 
     // Rosace : plombs épais (dessins B et C), puis contour extérieur.
     if (guide is RosaceGuide && bayGeometry == null) {
-        drawRosaceLeadLines(targetDrawer, guide, frameOffset, leadStyle.color, leadStyle.width, config.minFineLeadFactor ?: 0.0)
+        drawRosaceLeadLines(targetDrawer, guide, frameOffset, leadStyle.color, leadStyle.width, config.minFineLeadFactor ?: 0.0,
+            trimEnds = config.trimLeadEnds)
         // C2 noire (Onyx et nacre) : plombs ENTRE deux pièces du fond dans leur propre couleur.
         c2Variant?.fieldLeadColor?.let { fc ->
             drawC2FieldLeads(targetDrawer, guide, cells, frameOffset, ColorRGBa.fromHex(fc),
@@ -652,13 +715,20 @@ private fun computeVitrail(
         )
         // Rosace : aucun tirage (couleurs fixées par le type et la
         // position de chaque pièce, pour une symétrie stricte).
-        is RosaceGuide -> if (config.c2Noir != null) applyC2NoirColors(guide, cellColors, config.c2Noir)
-        else applyRosaceColors(
-            guide = guide,
-            cellColors = cellColors,
-            scheme = config.rosaceScheme,
-            palette = config.rosacePalette
-        )
+        is RosaceGuide -> {
+            val light = config.rosaceLight
+            if (config.c2Noir != null) applyC2NoirColors(guide, cellColors, config.c2Noir)
+            else applyRosaceColors(
+                guide = guide,
+                cellColors = cellColors,
+                scheme = config.rosaceScheme,
+                palette = light?.let { config.rosacePalette.copy(lightAmount = it) } ?: config.rosacePalette
+            )
+            // C2 noire et rosace rayonnante : pas de RosacePalette, la
+            // lumière directionnelle s'ajoute à leurs couleurs.
+            val noPalette = config.c2Noir != null || (guide.geometry != null && !guide.geometry.sober)
+            if (light != null && noPalette) applyRosaceLight(guide, cellColors, light)
+        }
         else -> {}
     }
 

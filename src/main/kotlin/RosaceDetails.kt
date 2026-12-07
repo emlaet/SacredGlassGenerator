@@ -33,7 +33,11 @@ data class LeadJoints(
     val sizeFactor: Double = 1.3,
     /** Soudures aussi sur le pourtour (jonctions avec le plomb extérieur).
      *  Phase 22 bis : false (elles formaient une rangée de perles). */
-    val onRim: Boolean = true
+    val onRim: Boolean = true,
+    /** Pas de soudure là où un plomb épais s'arrête sur un plomb plus fin
+     *  (bords de la croix sur le cercle de l'hostie) : calibrée sur le plomb
+     *  épais, elle débordait dans la pièce voisine. Phase 24 ter. */
+    val skipThinEnds: Boolean = false
 )
 
 /** Grisaille : nervures peintes sur le verre givré des pétales. */
@@ -74,7 +78,11 @@ private val jointCache = IdentityHashMap<List<List<Vector2>>, MutableMap<Triple<
  */
 fun drawRosaceLeadJoints(drawer: Drawer, guide: RosaceGuide, cells: List<List<Vector2>>, offset: Vector2,
                          color: ColorRGBa, leadWidth: Double, fineWidth: Double, joints: LeadJoints) {
-    val points = rosaceJointPoints(guide, cells, offset, leadWidth, fineWidth, joints.onRim)
+    val all = rosaceJointPoints(guide, cells, offset, leadWidth, fineWidth, joints.onRim)
+    val points = if (!joints.skipThinEnds) all else {
+        val thin = rosaceThinLeadEnds(guide, offset, leadWidth)
+        all.filter { j -> thin.none { (it - j.p).length < 0.6 * leadWidth } }
+    }
     drawer.isolated {
         drawer.shadeStyle = null
         drawer.stroke = null
