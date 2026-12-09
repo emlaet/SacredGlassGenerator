@@ -1582,6 +1582,30 @@ object C2NoirGlassStudy {
             "L-noir-lumiere-10" to noir.copy(rosaceLight = 10.0))
     }
 
+    // ---- C2 noire de référence : croix argent foncé, lumière 10 (9 déc. 2026)
+    //
+    // La C2 noire validée le 24 nov. (L-noir-lumiere-10, phase 25) avait une
+    // croix bleu-noir (0,13 à 0,25) qui se fondait dans le fond (0,20 à 0,40
+    // sous la lumière) : on ne voyait presque plus que les pétales. Essais du
+    // 9 déc., tous sur la base P24c-V1-finale (seule la croix change), sans et
+    // avec la lumière directionnelle 10 : argent (croix de P24c-V1-finale,
+    // #C9CED4 / #A8AFB7 / #7E858D), argent foncé (les mêmes, 0,13 plus sombres)
+    // et acier (CROSS_STEEL, presque identique à l'argent foncé).
+    //
+    // Retenue : ARGENT FONCÉ AVEC LUMIÈRE 10. Hiérarchie la plus claire
+    // (hostie > pétales > croix > fond) ; la lumière donne du volume à la
+    // croix. Même argent neutre que les B1 et B2 noires. Croix lisse (grain
+    // 0,03) contre pétales givrés : laissée telle quelle.
+    // Croix : cœur, bras, extrémité (= argent de P24c-V1-finale, clarté -0,13).
+    val CROSS_ARGENT_FONCE = listOf("#A0A5AB", "#80878F", "#595F67")
+
+    /** LA C2 NOIRE DE LA COLLECTION (touche « d », exports/collection/Noir_C2.png). */
+    fun c2NoireReference(base: VitrailConfig): VitrailConfig {
+        val v1 = phase24c(base).first { it.first == "P24c-V1-finale" }.second
+        return withObsidian(v1, "C2N-argent-fonce") { it.copy(crossColors = CROSS_ARGENT_FONCE) }
+            .copy(rosaceLight = 10.0)
+    }
+
     /** Phase 21 (touche « k ») : neuf rendus, A / B / C pour chaque famille. */
     fun phase21(base: VitrailConfig): List<Pair<String, VitrailConfig>> = listOf(
         "P21-OG-A-noir-strict" to p21OG(base, "P21-OG-A", null, 0.0),
@@ -1898,13 +1922,15 @@ fun exportRosaceLightStudy(drawer: Drawer, base: VitrailConfig, referenceWidth: 
  *  rosace bleue de référence (plombs corrigés sur l'hostie). */
 fun exportC2GreenFamilies(drawer: Drawer, base: VitrailConfig, referenceWidth: Double,
                           palettes: List<Pair<String, RosacePalette>>,
-                          folder: String): List<File> {
+                          folder: String,
+                          /** Côté de l'image en pixels ; null = taille du format d'impression (3543). */
+                          sizePx: Int? = null): List<File> {
     val dir = File(folder).apply { mkdirs() }
     val ref = C2NoirGlassStudy.blueReference(base)
     return palettes.map { (id, p) ->
         val cfg = ref.copy(rosacePalette = p, leadStyle = ref.leadStyle.copy(color = p.lead), trimLeadEnds = true)
-        val px = cfg.printFormat?.widthPx ?: 3543
-        val py = cfg.printFormat?.heightPx ?: 3543
+        val px = sizePx ?: cfg.printFormat?.widthPx ?: 3543
+        val py = sizePx ?: cfg.printFormat?.heightPx ?: 3543
         exportHighResolution(drawer, cfg, px, py, referenceWidth, outputFile = File(dir, "$id.png"))
     }
 }
@@ -1916,59 +1942,17 @@ fun exportC2GreenFamilies(drawer: Drawer, base: VitrailConfig, referenceWidth: D
  *  corrigées pour C2 seulement. Fichiers : <folder>/<identifiant>.png. */
 fun exportRosaceSeries(drawer: Drawer, recipe: VitrailConfig, referenceWidth: Double,
                        items: List<Triple<String, CompositionSystem, RosacePalette>>,
-                       folder: String): List<File> {
+                       folder: String,
+                       /** Côté de l'image en pixels ; null = taille du format d'impression (3543). */
+                       sizePx: Int? = null): List<File> {
     val dir = File(folder).apply { mkdirs() }
     return items.map { (id, design, p) ->
         val cfg = recipe.copy(compositionSystem = design, rosacePalette = p,
             leadStyle = recipe.leadStyle.copy(color = p.lead),
             trimLeadEnds = design is CrossFlowerRosaceCompositionSystem)
-        val px = cfg.printFormat?.widthPx ?: 3543
-        val py = cfg.printFormat?.heightPx ?: 3543
+        val px = sizePx ?: cfg.printFormat?.widthPx ?: 3543
+        val py = sizePx ?: cfg.printFormat?.heightPx ?: 3543
         exportHighResolution(drawer, cfg, px, py, referenceWidth, outputFile = File(dir, "$id.png"))
-    }
-}
-
-/** Rosace A « zoomée » (rose, étape 37, 6 déc. 2026) : seul l'intérieur de la
- *  rosace médiévale (jusqu'aux lobes et grands écoinçons, rayon 0,5896) est
- *  gardé et remplit le cadre, comme une rosace à part entière. Le dessin est
- *  rendu agrandi (sizeRatio = 0,96 / zoom) avec la même épaisseur de plomb et
- *  le même grain de verre qu'un export normal ; puis, au-delà du milieu de
- *  l'anneau de pierre (rayon innerStone), tout est repeint en pierre jusqu'au
- *  rayon zoom, cerclé d'un trait de plomb, et rendu transparent au-delà.
- *  zoom = 0,5896 / 0,9525 = 0,619 : la bande de pierre extérieure garde la
- *  même proportion que dans la rosace complète. Ne change rien aux autres
- *  exports. */
-fun exportRosaceZoomSeries(drawer: Drawer, recipe: VitrailConfig, referenceWidth: Double,
-                           items: List<Pair<String, RosacePalette>>, folder: String,
-                           zoom: Double = 0.619, innerStone: Double = 0.600, rotations: Int = 12): List<File> {
-    val dir = File(folder).apply { mkdirs() }
-    val design = MedievalRosaceCompositionSystem(rotations = rotations, sizeRatio = 0.96 / zoom)
-    return items.map { (id, p) ->
-        val cfg = recipe.copy(compositionSystem = design, rosacePalette = p, leadStyle = recipe.leadStyle.copy(color = p.lead))
-        val px = cfg.printFormat?.widthPx ?: 3543
-        val py = cfg.printFormat?.heightPx ?: 3543
-        val f = exportHighResolution(drawer, cfg, px, py, referenceWidth, outputFile = File(dir, "$id.png"))
-        val img = javax.imageio.ImageIO.read(f)
-        val out = java.awt.image.BufferedImage(img.width, img.height, java.awt.image.BufferedImage.TYPE_INT_ARGB)
-        val cx = img.width / 2.0; val cy = img.height / 2.0
-        val unit = 0.5 * min(img.width, img.height) * 0.96 / zoom
-        val rIn = innerStone * unit; val rOut = zoom * unit
-        val rimW = max(3.0, 0.0028 * img.width)
-        fun argb(c: ColorRGBa, a: Double) = ((a * 255).roundToInt().coerceIn(0, 255) shl 24) or
-                ((c.r * 255).roundToInt().coerceIn(0, 255) shl 16) or ((c.g * 255).roundToInt().coerceIn(0, 255) shl 8) or (c.b * 255).roundToInt().coerceIn(0, 255)
-        val st = p.stone; val ld = p.lead
-        for (y in 0 until img.height) for (x in 0 until img.width) {
-            val r = hypot(x + 0.5 - cx, y + 0.5 - cy)
-            out.setRGB(x, y, when {
-                r < rIn -> img.getRGB(x, y)
-                r < rOut - rimW / 2 -> argb(st, 1.0)
-                r < rOut + rimW / 2 -> argb(ld, 1.0)
-                r < rOut + rimW / 2 + 1 -> argb(ld, rOut + rimW / 2 + 1 - r)
-                else -> 0
-            })
-        }
-        javax.imageio.ImageIO.write(out, "png", f)
-        f
     }
 }
 

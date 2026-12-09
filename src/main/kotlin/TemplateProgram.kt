@@ -1109,11 +1109,133 @@ fun main() = application {
                 exportC2NoirPhase25(drawer, config, width.toDouble())
             }
             if (it.name == "d") {
+                // EXPORT DE TOUTE LA COLLECTION VALIDÉE (8 déc. 2026) : les 28
+                // rosaces (A, B1, B2, C2 dans les sept palettes), chacune dans sa
+                // version la plus à jour, dans exports/collection/, sous les noms
+                // <Palette>_<Dessin>.png (par exemple Vert_B1.png). La liste fait
+                // foi : RosacePalettes.COLLECTION (Rosace.kt). Les fichiers
+                // existants du dossier sont remplacés à chaque export.
+                //
+                // <-- swap ici : TAILLE DES IMAGES DE LA COLLECTION, en pixels
+                // (images carrées). 8268 px = 70 cm à 300 dpi (le plus grand
+                // format vendu) ; 40 cm = 4724 px ; 50 cm = 5906 px.
+                // Formule : cm ÷ 2,54 × 300. Avant le 9 déc. : 3543 px (30 cm).
+                // Toutes les épaisseurs (plombs, texture du verre) suivent
+                // la taille : l'image est la même, seulement plus détaillée.
+                val tailleCollectionPx = 8268
+                val dessinsCollection = mapOf(
+                    "A" to MedievalRosaceCompositionSystem(rotations = rosaceRotations) as CompositionSystem,
+                    "B1" to OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_ALMONDS, rosaceRotations) as CompositionSystem,
+                    "B2" to OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_STAR, rosaceRotations) as CompositionSystem)
+                val dossierCollection = "exports/collection"
+                // A, B1, B2 : recette des rosaces, plomb de chaque palette.
+                exportRosaceSeries(drawer, rosaceDesignRecipe, width.toDouble(),
+                    RosacePalettes.COLLECTION.filter { (_, dessin, _) -> dessin != "C2" }
+                        .map { (nom, dessin, palette) -> Triple(nom, dessinsCollection.getValue(dessin), palette) },
+                    dossierCollection, sizePx = tailleCollectionPx)
+                // C2 (sauf la noire) : recette de référence des C2.
+                exportC2GreenFamilies(drawer, config, width.toDouble(),
+                    RosacePalettes.COLLECTION.filter { (_, dessin, _) -> dessin == "C2" }
+                        .map { (nom, _, palette) -> nom to palette },
+                    dossierCollection, sizePx = tailleCollectionPx)
+                // C2 noire : croix argent foncé, lumière 10 (validée le 9 déc. 2026,
+                // C2NoirGlassStudy.c2NoireReference dans C2Noir.kt).
+                val c2Noire = C2NoirGlassStudy.c2NoireReference(config)
+                exportHighResolution(drawer, c2Noire, tailleCollectionPx, tailleCollectionPx,
+                    width.toDouble(), outputFile = java.io.File(dossierCollection, "Noir_C2.png"))
+                /*
+                // Lumière 10 pour le vert A/B et le noir A/B1, or soutenu pour le
+                // bleu A/B (8 déc. 2026), dans exports/lumiere_or_valides/ :
+                // remplacé par l'export de la collection ci-dessus.
+                val medL = MedievalRosaceCompositionSystem(rotations = rosaceRotations) as CompositionSystem
+                val almL = OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_ALMONDS, rosaceRotations) as CompositionSystem
+                val starL = OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_STAR, rosaceRotations) as CompositionSystem
+                exportRosaceSeries(drawer, rosaceDesignRecipe, width.toDouble(), listOf(
+                    Triple("VERT_A", medL, RosacePalettes.VERT_A),
+                    Triple("VERT_B1", almL, RosacePalettes.VERT_B1),
+                    Triple("VERT_B2", starL, RosacePalettes.VERT_B2),
+                    Triple("NOIR_BLEUTE_A", medL, RosacePalettes.NOIR_BLEUTE_A),
+                    Triple("NOIR_BLEUTE_B1", almL, RosacePalettes.NOIR_BLEUTE_B1),
+                    Triple("MARIAL_MAJESTE_A", medL, RosacePalettes.MARIAL_MAJESTE_A),
+                    Triple("MARIAL_MAJESTE_B1", almL, RosacePalettes.MARIAL_MAJESTE_B1),
+                    Triple("MARIAL_MAJESTE_B2", starL, RosacePalettes.MARIAL_MAJESTE_B2)),
+                    "exports/lumiere_or_valides")
+                */
+                /*
+                // B1 rouge, vert, noir (8 déc. 2026) : inversion près des axes,
+                // moitié sombre #154A35 des amandes du vert, contour argent du
+                // noir, dans exports/b1_valides/. L'export de la B2 bleue est
+                // en commentaire juste en dessous.
+                val almB1 = OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_ALMONDS, rosaceRotations)
+                exportRosaceSeries(drawer, rosaceDesignRecipe, width.toDouble(), listOf(
+                    Triple("ROUGE_B1", almB1 as CompositionSystem, RosacePalettes.ROUGE_B1),
+                    Triple("VERT_B1", almB1 as CompositionSystem, RosacePalettes.VERT_B1),
+                    Triple("NOIR_BLEUTE_B1", almB1 as CompositionSystem, RosacePalettes.NOIR_BLEUTE_B1)),
+                    "exports/b1_valides")
+                */
+                /*
+                // Bleu marial B2 (8 déc. 2026) : anneau du médaillon en dégradé
+                // très subtil de bleus pâles (AP2 : #C9DDF1 → #9BBBDF), dans
+                // exports/marial_valides/. L'export des plombs
+                // (exports/plombs_8dec/) est en commentaire juste en dessous.
+                exportRosaceSeries(drawer, rosaceDesignRecipe, width.toDouble(), listOf(
+                    Triple("MARIAL_MAJESTE_B2", OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_STAR, rosaceRotations) as CompositionSystem,
+                        RosacePalettes.MARIAL_MAJESTE_B2)), "exports/marial_valides")
+                */
+                /*
+                // Plombs assombris (8 déc. 2026) : toutes les rosaces dont les
+                // plombs changent (rouge A/B, vert A/B/C2, bleu A/B/C2, noir A/B),
+                // avec les autres changements du jour (ors verts, couronne et
+                // croix des B bleues, pierre crème des A/B bleues), dans
+                // exports/plombs_8dec/.
+                val starP = OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_STAR, rosaceRotations)
+                val almP = OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_ALMONDS, rosaceRotations)
+                val medP = MedievalRosaceCompositionSystem(rotations = rosaceRotations)
+                exportRosaceSeries(drawer, rosaceDesignRecipe, width.toDouble(), listOf(
+                    Triple("ROUGE_A", medP as CompositionSystem, RosacePalettes.ROUGE_A),
+                    Triple("ROUGE_B1", almP as CompositionSystem, RosacePalettes.ROUGE_B1),
+                    Triple("ROUGE_B2", starP as CompositionSystem, RosacePalettes.ROUGE_B2),
+                    Triple("VERT_A", medP as CompositionSystem, RosacePalettes.VERT_A),
+                    Triple("VERT_B1", almP as CompositionSystem, RosacePalettes.VERT_B1),
+                    Triple("VERT_B2", starP as CompositionSystem, RosacePalettes.VERT_B2),
+                    Triple("MARIAL_MAJESTE_A", medP as CompositionSystem, RosacePalettes.MARIAL_MAJESTE_A),
+                    Triple("MARIAL_MAJESTE_B1", almP as CompositionSystem, RosacePalettes.MARIAL_MAJESTE_B1),
+                    Triple("MARIAL_MAJESTE_B2", starP as CompositionSystem, RosacePalettes.MARIAL_MAJESTE_B2),
+                    Triple("NOIR_BLEUTE_A", medP as CompositionSystem, RosacePalettes.NOIR_BLEUTE_A),
+                    Triple("NOIR_BLEUTE_B1", almP as CompositionSystem, RosacePalettes.NOIR_BLEUTE_B1),
+                    Triple("NOIR_BLEUTE_B2", starP as CompositionSystem, RosacePalettes.NOIR_BLEUTE_B2)),
+                    "exports/plombs_8dec")
+                exportC2GreenFamilies(drawer, config, width.toDouble(),
+                    listOf("VERT_C2" to RosacePalettes.VERT_C2, "MARIAL_C2" to RosacePalettes.MARIAL_C2),
+                    "exports/plombs_8dec")
+                */
+                /*
+                // Vert A, B1, B2 (8 déc. 2026) : ors du rouge « éclat » (or
+                // soutenu #E7B64A et or chaud #DBA325) au lieu des ors doux du
+                // 9 nov., jugés ternes, dans exports/vert_valides/.
+                val starVert = OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_STAR, rosaceRotations)
+                exportRosaceSeries(drawer, rosaceDesignRecipe, width.toDouble(), listOf(
+                    Triple("VERT_A", MedievalRosaceCompositionSystem(rotations = rosaceRotations) as CompositionSystem, RosacePalettes.VERT_A),
+                    Triple("VERT_B1", OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_ALMONDS, rosaceRotations) as CompositionSystem, RosacePalettes.VERT_B1),
+                    Triple("VERT_B2", starVert as CompositionSystem, RosacePalettes.VERT_B2)),
+                    "exports/vert_valides")
+                */
+                /*
+                // Bleu marial, B1 et B2 mis en cohérence (8 déc. 2026) : croix
+                // du médaillon de B1 dorée, couronne de lancettes rangée (K1 :
+                // une teinte par rang), dans exports/marial_valides/. Les
+                // essais K1, K2, K3 ont été retirés du code.
+                val starMarial = OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_STAR, rosaceRotations)
+                exportRosaceSeries(drawer, rosaceDesignRecipe, width.toDouble(), listOf(
+                    Triple("MARIAL_MAJESTE_B1", OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_ALMONDS, rosaceRotations) as CompositionSystem, RosacePalettes.MARIAL_MAJESTE_B1),
+                    Triple("MARIAL_MAJESTE_B2", starMarial as CompositionSystem, RosacePalettes.MARIAL_MAJESTE_B2)),
+                    "exports/marial_valides")
+                */
+                /*
                 // Palette rose Laetare / Gaudete VALIDÉE (7 déc. 2026) :
                 // A, B1, B2 (ROSE_FINALE) et C2 (ROSE_C2), dans
-                // exports/rose_finale/. (Étapes 1 à 50 :
-                // ROSE_ABX_PISTES_1 à _50 ; Z1 zoomée : ROSE_ABX_ZOOM_37 ; C2 :
-                // ROSE_C2_PISTES_1 à _10.)
+                // exports/rose_finale/. (Les 50 étapes d'essai ont été
+                // retirées du code ; elles restent dans l'historique Git.)
                 val starRose = OrientalRosaceCompositionSystem(StyledRosace.Style.ORIENTAL_STAR, rosaceRotations)
                 val dessinsRose = mapOf(
                     "A" to MedievalRosaceCompositionSystem(rotations = rosaceRotations) as CompositionSystem,
@@ -1125,6 +1247,7 @@ fun main() = application {
                     "exports/rose_finale")
                 exportC2GreenFamilies(drawer, config, width.toDouble(),
                     listOf("ROSE_C2" to RosacePalettes.ROSE_C2), "exports/rose_finale")
+                */
                 /*
                 // Palette blanc, ivoire et or (Noël) validée : A, B1, B2 (11 nov.)
                 // et C2 (1er déc. 2026, rendu D5), dans exports/noel_valides/.
