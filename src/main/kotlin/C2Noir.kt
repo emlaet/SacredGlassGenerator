@@ -76,10 +76,6 @@ data class C2Metal(
     val innerWidth: Double = 1.0
 )
 
-/** Les matières d'une variante. Une seule famille depuis le 9 déc. 2026
- *  (obsidienne et givre) ; Onyx et nacre et Black Reliquary ont été retirées. */
-sealed interface C2NoirMaterials
-
 /** Obsidienne et givre : fond velours d'obsidienne, pétales de givre,
  *  nervure (et éventuellement base des pétales et triangles du calice) en
  *  obsidienne. Lumière issue de l'hostie (C2Glow) sur le fond, la croix et
@@ -130,14 +126,16 @@ data class ObsidianFrostMaterials(
     /** Phase 23 : givre des pétales sans lumière de l'hostie ni grain, pour
      *  que deux pièces de même couleur aient exactement la même teinte. */
     val frostUniform: Boolean = false
-) : C2NoirMaterials
+)
 
 /** Une variante complète. */
 data class C2NoirVariant(
     /** Identifiant (sans effet sur le rendu). */
     val id: String,
     val label: String,
-    val materials: C2NoirMaterials,
+    /** Matières (une seule famille depuis le 9 déc. 2026 : obsidienne et
+     *  givre ; Onyx et nacre et Black Reliquary ont été retirées). */
+    val materials: ObsidianFrostMaterials,
     /** Silhouette de la croix (géométrie) ; C2 = croix de référence. */
     val crossShape: CrossFlowerShape = CrossFlowerShape.C2,
     /** Couleur de tous les plombs (et du contour extérieur). */
@@ -231,9 +229,9 @@ private fun metal(col: Int, p: C2Piece, mt: C2Metal): Int {
 
 /** Rôle effectif d'une pièce (la base des pétales ou les triangles du calice
  *  peuvent prendre la matière de la nervure). */
-private fun effectiveRole(m: C2NoirMaterials, p: C2Piece): String = when {
-    m is ObsidianFrostMaterials && m.baseAsVein && p.role == "mid1@petal" && p.inner -> "mid0@flame"
-    m is ObsidianFrostMaterials && m.calyxAsVein && p.role == "cen1@calyx" -> "mid0@flame"
+private fun effectiveRole(m: ObsidianFrostMaterials, p: C2Piece): String = when {
+    m.baseAsVein && p.role == "mid1@petal" && p.inner -> "mid0@flame"
+    m.calyxAsVein && p.role == "cen1@calyx" -> "mid0@flame"
     else -> p.role
 }
 
@@ -277,12 +275,8 @@ fun c2NoirPieceData(unitPieces: List<RosacePiece>, v: C2NoirVariant): C2NoirPiec
         for (u in unitPieces) {
             val p = C2Piece(u.role, u.polygon)
             val role = effectiveRole(m, p)
-            rgb += when (m) {
-                is ObsidianFrostMaterials -> obsidianFrostColor(m, p, role)
-            }
-            tex += if (role == "cen0@host") HOST_TEXTURE_SCALE else when (m) {
-                is ObsidianFrostMaterials -> m.textures[role] ?: 1.0
-            }
+            rgb += obsidianFrostColor(m, p, role)
+            tex += if (role == "cen0@host") HOST_TEXTURE_SCALE else m.textures[role] ?: 1.0
         }
         C2NoirPieceData(rgb.map { C2Color.toColor(it) }, rgb, tex)
     }

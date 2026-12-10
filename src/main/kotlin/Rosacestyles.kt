@@ -66,7 +66,7 @@ data class OrientalRosaceCompositionSystem(
     val sizeRatio: Double = 0.96,
     val orientationDegrees: Double = -90.0
 ) : CompositionSystem {
-    override fun generate(width: Double, height: Double, targetRegions: Int, random: Random): CompositionGuide =
+    override fun generate(width: Double, height: Double, random: Random): CompositionGuide =
         StyledRosace.of(variant, rotations).place(width, height, sizeRatio, orientationDegrees)
 }
 
@@ -82,7 +82,7 @@ data class CrossFlowerRosaceCompositionSystem(
      *  référence. Les pièces du fond voisines s'ajustent. */
     val crossShape: CrossFlowerShape = CrossFlowerShape.C2
 ) : CompositionSystem {
-    override fun generate(width: Double, height: Double, targetRegions: Int, random: Random): CompositionGuide =
+    override fun generate(width: Double, height: Double, random: Random): CompositionGuide =
         StyledRosace.of(StyledRosace.Style.CROSS_FLOWER_CALYX, 12, crossShape)
             .place(width, height, sizeRatio, orientationDegrees)
 }

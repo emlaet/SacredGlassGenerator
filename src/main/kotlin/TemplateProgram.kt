@@ -63,11 +63,10 @@ import org.openrndr.extensions.Screenshots
 //   - angelRobeVariant (voir plus bas) + RadiantAngelSegmentationSystem()
 //     (ange sans rayons, robe aux couleurs de la saison)
 //
-//   Palette (algorithme de répartition) :
-//   - RandomPaletteSystem(flatColors)                 [résultat "poivre et sel" sur cellules petites/nombreuses, évité]
-//   - AdjacencyAwarePaletteSystem(flatColors)          [pousse à l'alternance, pas au regroupement]
-//   - CappedClusterPaletteSystem(paletteFamilies, ...) [pour cellules petites et nombreuses — voir Palette.kt]
-//   - WeightedRandomPaletteSystem(paletteFamilies)     [réglage actuel]
+//   Palette (algorithme de répartition) : raysPaletteSystem() choisit
+//   - WeightedRandomPaletteSystem (tirage pondéré, toutes les palettes)
+//   - RadialLuminousPaletteSystem (palette « blanc lumineux » de Noël)
+//   (Les algorithmes du début ont été retirés le 10 déc. 2026.)
 //
 //   Palette (saison liturgique) : voir la ligne "val liturgicalPalette"
 //   plus bas, et Palette.kt pour les sept palettes disponibles.
@@ -95,10 +94,6 @@ fun main() = application {
         // Renderer.kt), jamais gardé ici — l'aperçu et l'export produisent
         // ainsi exactement le même motif.
 
-        // Nombre de régions demandé à la composition (paramètre de
-        // CompositionSystem.generate) ; ignoré par les compositions
-        // actuelles, qui fixent elles-mêmes leur découpe.
-        val numberOfSites = 45
 
         // Nuances blanc cassé des BRAS de la croix — constantes à travers
         // toutes les saisons (voir LiturgicalPalettes.CROSS_ARM_SHADES
@@ -177,7 +172,6 @@ fun main() = application {
         // dans la recette ci-dessous.)
         val medallionMode = MedallionMode.HOST
 
-        val paletteFamilies = liturgicalPalette.families
         val crossMedallionShades = liturgicalPalette.medallionShades(medallionMode)
 
         // ------------------------
@@ -244,25 +238,22 @@ fun main() = application {
 
         val config = VitrailConfig(
             seed = seed,
-            numberOfSites = numberOfSites,
 
             // Système 1 — Composition
             // Alternatives disponibles : radiantCrossComposition (croix rayonnante), RadiantAngelCompositionSystem()
             // (ange entouré de rayons colorés) — voir juste au-dessus de la recette
-            compositionSystem = radiantCrossComposition, // <-- swap ici
+            compositionSystem = RadiantAngelCompositionSystem(), // <-- swap ici
 
             // Système 2 — Segmentation (à échanger avec la composition)
             // Alternatives disponibles : RadiantCrossSegmentationSystem(),
             // RadiantAngelSegmentationSystem()
-            segmentationSystem = RadiantCrossSegmentationSystem(), // <-- swap ici
+            segmentationSystem = RadiantAngelSegmentationSystem(), // <-- swap ici
 
             // Système 3 — Palette
-            // Les rayons de lumière n'ont pas besoin de regroupement
-            // (CappedClusterPaletteSystem) — ce sont déjà de grandes formes
-            // distinctes, un tirage indépendant pondéré suffit. Voir
-            // Palette.kt pour le détail des essais précédents pertinents
-            // pour les styles à cellules petites et nombreuses (Voronoï).
-            // raysPaletteSystem (Palette.kt) : WeightedRandomPaletteSystem(paletteFamilies)
+            // Les rayons de lumière n'ont pas besoin de regroupement : ce
+            // sont déjà de grandes formes distinctes, un tirage indépendant
+            // pondéré suffit.
+            // raysPaletteSystem (Palette.kt) : WeightedRandomPaletteSystem(families)
             // pour toutes les palettes, sauf la palette « blanc lumineux » de
             // Noël/Pâques, répartie en rayons (RadialLuminousPaletteSystem :
             // ocres près du centre, blancs chauds et froids vers l'extérieur).
@@ -570,7 +561,7 @@ fun main() = application {
         //   ornamentRecipe       — rosaces avec pierre et plombs seulement
         //   c2NoirRecipe         — rosace C2 noire de la collection (C2Noir.kt)
         //   config               — croix rayonnante (ou ange) définie ci-dessus
-        val activeConfig = rosaceDesignRecipe
+        val activeConfig = config
 
         // ------------------------
         // EXPORT

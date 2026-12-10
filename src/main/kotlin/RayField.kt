@@ -153,7 +153,7 @@ class RayFieldCompositionSystem(
     fun referenceLeadWidth(): Double =
         leadWidthPx / pixelScale(fullWidthPx.toDouble(), fullHeightPx.toDouble())
 
-    override fun generate(width: Double, height: Double, targetRegions: Int, random: Random): CompositionGuide {
+    override fun generate(width: Double, height: Double, random: Random): CompositionGuide {
 
         val (fx, fy, fw, fh) = frame(width, height).let { listOf(it[0], it[1], it[2], it[3]) }
         // Format fini à l'intérieur du fond perdu

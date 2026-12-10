@@ -28,7 +28,6 @@ import kotlin.random.Random
  */
 data class VitrailConfig(
     val seed: Int,
-    val numberOfSites: Int,
 
     // Système 1 et 2 — à échanger ENSEMBLE (voir TemplateProgram.kt)
     val compositionSystem: CompositionSystem,
@@ -119,11 +118,6 @@ data class VitrailConfig(
      *  différentes.) */
     val fineLeadFactor: Double? = null,
 
-    /** Verre noir traversé par la lumière : variation de la transmission d'une
-     *  pièce à l'autre (0,25 = ±25 %), déterministe (fonction de l'indice de la
-     *  pièce, sans tirage aléatoire) : certaines pièces montrent un peu plus
-     *  la différence entre leur centre et leurs bords. null = aucune. */
-    val transmissionVariation: Double? = null,
 
     /** Modèle optique du verre (phase 18, voir GlassOptics dans Glass.kt) ;
      *  null = rendu actuel. */
@@ -341,8 +335,7 @@ fun renderVitrail(
         // Verre noir traversé par la lumière : transmission de la pièce,
         // selon la clarté de son verre (darkGlassFactor).
         config.darkGlassTransmission?.let { tMax ->
-            val v = config.transmissionVariation?.let { 1.0 + it * pieceHash(index) } ?: 1.0
-            glassShadeStyle.parameter("transmission", maxOf(1.0, darkGlassFactor(pieceColor, tMax) * v))
+            glassShadeStyle.parameter("transmission", maxOf(1.0, darkGlassFactor(pieceColor, tMax)))
         }
         // Texture adoucie pour certaines pièces de rosace (disque « hostie »
         // de C2) ; 1.0 partout ailleurs : rendu inchangé.
@@ -516,7 +509,6 @@ private fun computeVitrail(
     val guide = config.compositionSystem.generate(
         contentWidth,
         contentHeight,
-        config.numberOfSites,
         random
     )
 

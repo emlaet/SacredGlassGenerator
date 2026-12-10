@@ -179,7 +179,7 @@ class ShapedCrossCompositionSystem(
     private val patternColors: RoundedCrossColors? = null
 ) : CompositionSystem {
 
-    override fun generate(width: Double, height: Double, targetRegions: Int, random: Random): CompositionGuide {
+    override fun generate(width: Double, height: Double, random: Random): CompositionGuide {
         val center = Vector2(width / 2.0, height * (if (equalArms) 0.50 else 0.42))
         val maxRadius = min(width, height) * 0.46
         if (style == ShapedCrossStyle.ROUNDED && pattern != RoundedPattern.PLAIN) {

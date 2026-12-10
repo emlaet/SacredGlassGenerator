@@ -130,7 +130,7 @@ data class RosaceCompositionSystem(
     val orientationDegrees: Double = -90.0
 ) : CompositionSystem {
 
-    override fun generate(width: Double, height: Double, targetRegions: Int, random: Random): CompositionGuide {
+    override fun generate(width: Double, height: Double, random: Random): CompositionGuide {
         return placeRosace(RosaceGeometry.of(rotations), width, height, sizeRatio, orientationDegrees)
     }
 }
@@ -166,7 +166,7 @@ data class MedievalRosaceCompositionSystem(
     val stoneScale: Double = 1.0
 ) : CompositionSystem {
 
-    override fun generate(width: Double, height: Double, targetRegions: Int, random: Random): CompositionGuide {
+    override fun generate(width: Double, height: Double, random: Random): CompositionGuide {
         val geometry = RosaceGeometry.of(rotations, sober = true, medallionScale = medallionScale, starPanelHeight = starPanelHeight, stoneScale = stoneScale)
         return placeRosace(geometry, width, height, sizeRatio, orientationDegrees)
     }

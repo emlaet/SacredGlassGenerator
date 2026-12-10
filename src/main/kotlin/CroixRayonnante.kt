@@ -70,7 +70,6 @@ class RadiantCrossCompositionSystem(
     override fun generate(
         width: Double,
         height: Double,
-        targetRegions: Int,
         random: Random
     ): CompositionGuide {
 
