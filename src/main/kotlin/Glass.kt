@@ -102,10 +102,6 @@ data class GlassStyle(
      *  (éclaircit la teinte, ne la lave pas vers le blanc — voir la
      *  note dans buildGlassFragmentShader). */
     val opalescenceStrength: Double = 0.10,
-    /** Reflet continu des pétales de C2 noire (Black Reliquary, C2Noir.kt) ;
-     *  null pour toutes les autres recettes : shader inchangé. Renderer.kt le
-     *  renseigne lui-même à partir de la variante (VitrailConfig.c2Noir). */
-    val c2Shade: C2ShadeProgram? = null,
     /** Transmission renforcée du verre SOMBRE (C2 noire, « verre noir
      *  traversé par la lumière », brief du 23 nov. 2026) : quand true, le
      *  shader lit pour chaque pièce un facteur p_transmission (1,0 = verre
@@ -188,7 +184,6 @@ class ProceduralGlassSystem : GlassSystem {
                 lightDirection = style.lightDirection,
                 globalLightStrength = style.globalLightStrength,
                 opalescenceStrength = style.opalescenceStrength,
-                c2Shade = style.c2Shade,
                 transmission = style.darkGlassTransmission,
                 optics = style.optics,
                 starBevel = style.starBevel
@@ -213,12 +208,6 @@ class ProceduralGlassSystem : GlassSystem {
                 parameter("bevelOrigin", Vector2(0.0, 0.0))
                 parameter("bevelSize", Vector2(1.0, 1.0))
             }
-            if (style.c2Shade != null) {
-                // Reflet continu (C2 noire) : Renderer.kt fixe ces valeurs pour chaque pièce.
-                parameter("shadeGroup", 0.0)
-                parameter("modelOrigin", Vector2(0.0, 0.0))
-                parameter("modelSize", Vector2(1.0, 1.0))
-            }
         }
     }
 
@@ -235,7 +224,6 @@ fun buildGlassFragmentShader(
     lightDirection: Vector2,
     globalLightStrength: Double,
     opalescenceStrength: Double,
-    c2Shade: C2ShadeProgram? = null,
     transmission: Boolean = false,
     optics: GlassOptics? = null,
     starBevel: StarBevel? = null
@@ -419,7 +407,6 @@ fun buildGlassFragmentShader(
 
         light *= 1.0 + p_opalescence * $opalescenceStrength * 0.6;
 
-${if (c2Shade != null) c2ShadeGlsl(c2Shade) else ""}
 ${if (starBevel != null) starBevelGlsl(starBevel) else ""}
 
 

@@ -86,7 +86,7 @@ class AdjacencyAwarePaletteSystem(
  * CappedClusterPaletteSystem (regroupement local), celle-ci n'a pas
  * besoin de regroupement pour bien fonctionner : sur une composition
  * dont les cellules sont déjà de grandes formes distinctes (ex.
- * SunburstSegmentationSystem), un tirage indépendant par cellule ne
+ * les rayons de la croix rayonnante), un tirage indépendant par cellule ne
  * lit pas comme "poivre et sel" — les rayons/segments fournissent
  * déjà leur propre structure visuelle. Validé en Python sur le style
  * sunburst avant portage.
@@ -233,15 +233,11 @@ class RadialLuminousPaletteSystem(
  * Le système de palette des RAYONS pour une palette liturgique :
  * - palette « blanc lumineux » (luminous non nul, Noël/Pâques) :
  *   RadialLuminousPaletteSystem — ocres au centre, blancs vers l'extérieur ;
- *   la baie n'intervient pas (les blancs des rayons et la vitrerie nacrée se
- *   distinguent par le contraste chaud/froid et par les plombs) ;
- * - toutes les autres : tirage pondéré sur les familles de la palette, ou,
- *   dans une baie, sur les seules familles lisibles sur son fond
- *   (BayStyle.raysFamiliesFor) — exactement comme avant.
+ * - toutes les autres : tirage pondéré sur les familles de la palette.
  */
-fun LiturgicalPalette.raysPaletteSystem(bay: BayStyle? = null): PaletteSystem =
+fun LiturgicalPalette.raysPaletteSystem(): PaletteSystem =
     if (luminous != null) RadialLuminousPaletteSystem(this)
-    else WeightedRandomPaletteSystem(bay?.raysFamiliesFor(families) ?: families)
+    else WeightedRandomPaletteSystem(families)
 
 /**
  * Une famille de teintes harmonieuses (plusieurs nuances proches,
@@ -417,169 +413,6 @@ fun findAdjacentCells(
 }
 
 // --------------------------------------------------
-// POST-TRAITEMENT PROPRE À LA CROIX RAYONNANTE
-// --------------------------------------------------
-
-/**
- * Force les couleurs des éléments structurels de la croix rayonnante,
- * APRÈS le tirage normal du PaletteSystem : les bras vers armShades
- * (blanc cassé, constant selon les saisons), le médaillon vers
- * medallionShades (crème ou "cœur sombre réservé" de la saison, selon
- * MedallionMode). Sans ce forçage, un bras ou le médaillon pourrait
- * piocher au hasard la même famille que les rayons et se fondre dans
- * le décor.
- *
- * Ce n'est pas un PaletteSystem générique : c'est une signature
- * visuelle propre à ce style de composition. Elle modifie cellColors
- * sur place.
- *
- * ⚠ Reproductibilité : cette fonction consomme des tirages de random
- * (une nuance par cellule de bras ou de médaillon). Elle doit rester
- * appelée au même moment du pipeline — juste après
- * paletteSystem.assignColors() et avant
- * glassSystem.assignMaterialVariation() — sinon un même seed ne
- * produira plus la même œuvre.
- *
- * Classification : une cellule est dans le médaillon si son centroïde
- * est à moins de 1.05 × coreRadius du centre ; sinon, elle est dans un
- * bras si l'angle de son centroïde tombe dans une ArmWindow
- * (classifyAngle, Segmentation.kt).
- */
-fun applyRadiantCrossColors(
-    guide: CompositionGuide.RadiantCross,
-    cells: List<List<Vector2>>,
-    cellColors: MutableList<ColorRGBa>,
-    armShades: List<ColorRGBa>,
-    medallionShades: List<ColorRGBa>,
-    random: Random
-) {
-
-    val coreRadius = guide.maxRadius * guide.coreRadiusRatio
-
-    cells.forEachIndexed { index, cell ->
-
-        val centroid = polygonCentroid(cell)
-
-        val dx = centroid.x - guide.center.x
-        val dy = centroid.y - guide.center.y
-        val distanceFromCenter = sqrt(dx * dx + dy * dy)
-
-        val isMedallion = distanceFromCenter < coreRadius * 1.05
-
-        if (isMedallion) {
-            cellColors[index] = medallionShades[random.nextInt(medallionShades.size)]
-        } else {
-            val angleDegrees = Math.toDegrees(kotlin.math.atan2(dy, dx)).let {
-                if (it < 0.0) it + 360.0 else it
-            } % 360.0
-            val isArm = classifyAngle(angleDegrees, guide.armWindows) != null
-
-            if (isArm) {
-                cellColors[index] = armShades[random.nextInt(armShades.size)]
-            }
-        }
-    }
-}
-
-// --------------------------------------------------
-// POST-TRAITEMENT PROPRE À L'ANGE RAYONNANT
-// --------------------------------------------------
-
-/**
- * Équivalent de applyRadiantCrossColors pour l'ange rayonnant : force,
- * APRÈS le tirage normal du PaletteSystem, les couleurs des éléments
- * de la figure. Les rayons de lumière gardent la couleur tirée par le
- * PaletteSystem.
- *
- * - médaillon de poitrine → chestShades (sombre, pour qu'il ne se lise
- *   pas comme une tête) ;
- * - tête → headShades ; nimbe → haloShades ;
- * - cou et robe → bodyShades (la robe garde les couleurs de la palette
- *   liturgique si guide.robeUsesPalette) ;
- * - ailes → wingShades.
- *
- * Classification (même principe que pour la croix) : centroïde à moins
- * de 1.05 × coreRadius de la poitrine → médaillon ; sinon, selon
- * l'angle du centroïde :
- * - secteur de la tête : cou si le centroïde est avant le bout du cou,
- *   tête s'il est tout près du centre du disque, nimbe sinon (voir
- *   angelHeadGeometry, Segmentation.kt) ;
- * - secteur de la robe → robe ; secteur d'une aile → aile.
- * Les limites des rayons de l'ange coïncidant exactement avec ces
- * secteurs (voir generateAngelRays, Segmentation.kt), aucune cellule
- * n'est à cheval.
- *
- * ⚠ Reproductibilité : consomme des tirages de random (une nuance par
- * cellule forcée). À appeler au même endroit du pipeline que
- * applyRadiantCrossColors (voir Renderer.kt).
- */
-fun applyRadiantAngelColors(
-    guide: CompositionGuide.RadiantAngel,
-    cells: List<List<Vector2>>,
-    cellColors: MutableList<ColorRGBa>,
-    chestShades: List<ColorRGBa>,
-    headShades: List<ColorRGBa>,
-    haloShades: List<ColorRGBa>,
-    bodyShades: List<ColorRGBa>,
-    wingShades: List<ColorRGBa>,
-    random: Random
-) {
-
-    val coreRadius = guide.maxRadius * guide.coreRadiusRatio
-    val head = angelHeadGeometry(guide)
-
-    fun pick(shades: List<ColorRGBa>) = shades[random.nextInt(shades.size)]
-
-    cells.forEachIndexed { index, cell ->
-
-        val centroid = polygonCentroid(cell)
-
-        val dx = centroid.x - guide.center.x
-        val dy = centroid.y - guide.center.y
-        val distanceFromCenter = sqrt(dx * dx + dy * dy)
-
-        if (distanceFromCenter < coreRadius * 1.05) {
-            cellColors[index] = pick(chestShades)
-            return@forEachIndexed
-        }
-
-        val angleDegrees = Math.toDegrees(kotlin.math.atan2(dy, dx)).let {
-            if (it < 0.0) it + 360.0 else it
-        } % 360.0
-
-        fun inWindow(centerDegrees: Double, halfWidthDegrees: Double) =
-            angularDistanceDegrees(angleDegrees, centerDegrees) <= halfWidthDegrees
-
-        val headWindow = guide.headWindow
-        val body = guide.bodyWindow
-
-        when {
-            inWindow(headWindow.centerDegrees, headWindow.halfWidthDegrees) -> {
-                val hx = centroid.x - head.headCenter.x
-                val hy = centroid.y - head.headCenter.y
-                val distanceFromHead = sqrt(hx * hx + hy * hy)
-                cellColors[index] = when {
-                    distanceFromCenter < head.neckRadius -> pick(bodyShades)
-                    distanceFromHead < head.headRadius * 0.5 -> pick(headShades)
-                    else -> pick(haloShades)
-                }
-            }
-            inWindow(body.centerDegrees, body.halfWidthDegrees) -> {
-                // Variante « robe liturgique » : la robe garde la couleur
-                // tirée par le PaletteSystem (couleurs de la saison).
-                if (!guide.robeUsesPalette) {
-                    cellColors[index] = pick(bodyShades)
-                }
-            }
-            guide.wingWindows.any { inWindow(it.centerDegrees, it.halfWidthDegrees) } -> {
-                cellColors[index] = pick(wingShades)
-            }
-        }
-    }
-}
-
-
-// --------------------------------------------------
 // PALETTES LITURGIQUES (données)
 // "Quelles palettes existent ?"
 // --------------------------------------------------
@@ -666,11 +499,11 @@ data class RadialTable(
 /**
  * Palette « blanc lumineux » : rien de brillant ni de doré à l'impression,
  * le blanc reste la couleur de référence, et l'OCRE n'est placé que là où il
- * découpe la silhouette (gloire autour de la croix ou de l'ange, nimbe,
- * bordure de la baie). Les blancs chauds et froids mêlés vers l'extérieur se
+ * découpe la silhouette (gloire autour de la croix ou de l'ange, nimbe).
+ * Les blancs chauds et froids mêlés vers l'extérieur se
  * distinguent de l'ivoire des bras par le contraste chaud/froid ; les plombs
  * noirs font le reste. L'anneau de la croix celtique garde l'or vif commun à
- * toutes les palettes (BayStyle.BORDER_GOLD), pour la cohérence des designs.
+ * toutes les palettes (CROSS_GOLD, ShapedCross.kt), pour la cohérence des designs.
  *
  * - radial : table radiale de référence (robe de l'ange, croix
  *   rondouillarde à rayons…) ;
@@ -678,10 +511,9 @@ data class RadialTable(
  *   large, pour mieux détacher la croix) ;
  * - celticRadial : croix celtique (par défaut, la table de référence) ;
  * - angelRayFamilies : rayons de lumière derrière l'ange (restent ocres) ;
- * - ochre : accents ocres (bordure de la baie, cœur des motifs de la croix
- *   rondouillarde) ;
- * - white : blancs de la bordure, alternés avec l'ocre ;
- * - quarries : losanges de la baie (nacre et champagne) ;
+ * - ochre : accents ocres (cœur des motifs de la croix rondouillarde,
+ *   médaillon du champ de rayons) ;
+ * - white : blancs (rayons du champ de rayons) ;
  * - gradient : dégradé des motifs de la croix rondouillarde, du centre
  *   (ocre) aux bords (blancs).
  */
@@ -692,7 +524,6 @@ data class LuminousScheme(
     val angelRayFamilies: List<PaletteFamily>,
     val ochre: List<ColorRGBa>,
     val white: List<ColorRGBa>,
-    val quarries: List<ColorRGBa>,
     val gradient: List<ColorRGBa>
 )
 
@@ -714,8 +545,8 @@ data class LuminousScheme(
  * - PALETTE : le médaillon prend la couleur principale de la saison
  *   (voir coloredMainShades : vert du Temps ordinaire, violet de l'Avent,
  *   framboise douce de Gaudete, ocre de Noël, gris ardoise de la palette noire…),
- *   pendant que les bras restent blancs (croix de lumière). Choisi pour
- *   les baies sur vitrerie claire (Bay.kt).
+ *   pendant que les bras restent blancs (croix de lumière). Choisi
+ *   d'abord pour les baies (retirées du code le 9 déc. 2026).
  */
 enum class MedallionMode {
     HOST,
@@ -816,7 +647,7 @@ object LiturgicalPalettes {
      * lui-même mais sa place : il reste près du centre (gloire autour de la
      * croix ou de l'ange, nimbe), là où il découpe la
      * silhouette ; les blancs chauds et froids vont vers l'extérieur (rayons
-     * lointains, baie en nacre et champagne). Teintes et parts indicatives
+     * lointains). Teintes et parts indicatives
      * proposées par Astrea. Le bleu-gris très pâle (#D7E0E6) d'origine a
      * été remplacé partout par un ocre très pâle (#F4E3BD), à sa demande.
      *
@@ -901,7 +732,6 @@ object LiturgicalPalettes {
             ),
             ochre = listOf(OCRE),
             white = listOf(LYS, NACRE),
-            quarries = listOf(NACRE, CHAMPAGNE, NACRE_FROIDE),
             gradient = listOf(OCRE, OCRE_PALE, CHAMPAGNE, NACRE, NACRE_FROIDE)
         )
     )
@@ -971,8 +801,8 @@ object LiturgicalPalettes {
      * Révision du 19 oct. 2026 (teintes d'Astrea) : palette ENTIÈREMENT
      * rose, en cinq tons du blush au très foncé ; l'or doux (#E8B868) et le
      * bronze rosé (#A55F4C) de la version précédente sont retirés. L'anneau
-     * des croix celtiques et la bordure des baies gardent l'or vif commun à
-     * toutes les palettes (BayStyle.BORDER_GOLD). Version précédente, pour
+     * des croix celtiques garde l'or vif commun à
+     * toutes les palettes (CROSS_GOLD, ShapedCross.kt). Version précédente, pour
      * mémoire : roseDeep #8C3D63 (18), roseMain #C4628F (32), roseLight
      * #E59AB8 (20), rosePale #F5D5E1 (10), goldSoft #E8B868 (8), roseBronze
      * #A55F4C (5).
@@ -1014,84 +844,4 @@ object LiturgicalPalettes {
 
     /** Toutes les palettes, par exemple pour générer une série complète. */
     val ALL = listOf(ORDINAIRE, NOEL, AVENT, ROUGE, NOIRE, ROSE, MARIAL)
-}
-
-
-// --------------------------------------------------
-// CHAMP DE COULEUR PÉRIODIQUE (motif raccordable)
-// --------------------------------------------------
-
-/**
- * Un palier d'une gamme de couleurs ordonnée du froid (temperature 0)
- * au chaud (temperature 1), et les nuances proches tirées au hasard à
- * ce palier.
- */
-data class ColorRampStop(
-    val temperature: Double,
-    val shades: List<ColorRGBa>
-)
-
-object ColorRamps {
-
-    /**
-     * Arc-en-ciel du vitrail contemporain de référence (bleus profonds →
-     * turquoises → verts → jaunes → orangés → rouges → rouges profonds).
-     * Pas de blanc : Printful ne peut pas imprimer le blanc sur les
-     * produits en impression intégrale.
-     */
-    val ARC_EN_CIEL = listOf(
-        ColorRampStop(0.00, listOf(ColorRGBa.fromHex("#1B3F8F"), ColorRGBa.fromHex("#2254B5"), ColorRGBa.fromHex("#2E62C4"))), // bleus profonds
-        ColorRampStop(0.18, listOf(ColorRGBa.fromHex("#1F78B4"), ColorRGBa.fromHex("#2A86C8"), ColorRGBa.fromHex("#1C6FAE"))), // bleus moyens
-        ColorRampStop(0.33, listOf(ColorRGBa.fromHex("#1AA0B0"), ColorRGBa.fromHex("#20B2BE"), ColorRGBa.fromHex("#149AA6"))), // turquoises
-        ColorRampStop(0.47, listOf(ColorRGBa.fromHex("#1E9A6B"), ColorRGBa.fromHex("#2EAD74"), ColorRGBa.fromHex("#8DC04A"))), // verts
-        ColorRampStop(0.58, listOf(ColorRGBa.fromHex("#F2D13A"), ColorRGBa.fromHex("#E8C62A"), ColorRGBa.fromHex("#F5DD6A"))), // jaunes
-        ColorRampStop(0.70, listOf(ColorRGBa.fromHex("#F2A023"), ColorRGBa.fromHex("#EE8C1E"), ColorRGBa.fromHex("#F7B545"))), // orangés
-        ColorRampStop(0.84, listOf(ColorRGBa.fromHex("#E0421F"), ColorRGBa.fromHex("#D8361C"), ColorRGBa.fromHex("#E8552C"))), // rouges
-        ColorRampStop(1.00, listOf(ColorRGBa.fromHex("#8E1B22"), ColorRGBa.fromHex("#7A1620"), ColorRGBa.fromHex("#A02428")))  // rouges profonds
-    )
-}
-
-/**
- * Couleurs du motif raccordable : un champ de « température » qui varie
- * en cosinus sur la tuile (surtout verticalement, un peu
- * horizontalement), donc PÉRIODIQUE — un bord bleu ne se heurte jamais
- * à un bord rouge au raccord entre deux tuiles. Chaque pièce prend une
- * nuance du palier le plus proche de la température à son centre, avec
- * un peu de bruit (temperatureNoise) et, rarement (accentProb), la
- * température opposée (accent contrasté, comme l'éclat rouge au milieu
- * des bleus sur le vitrail de référence).
- *
- * Remplace les couleurs tirées par le PaletteSystem. ⚠ Consomme des
- * tirages de random : à appeler au même endroit du pipeline que les
- * autres post-traitements (voir Renderer.kt).
- */
-fun applyPeriodicColorField(
-    guide: CompositionGuide.PeriodicShards,
-    cells: List<List<Vector2>>,
-    cellColors: MutableList<ColorRGBa>,
-    ramp: List<ColorRampStop>,
-    random: Random,
-    temperatureNoise: Double = 0.18,
-    accentProb: Double = 0.10
-) {
-
-    val phaseY = random.nextDouble(0.0, 2.0 * Math.PI)
-    val phaseX = random.nextDouble(0.0, 2.0 * Math.PI)
-
-    cells.forEachIndexed { index, cell ->
-
-        val c = polygonCentroid(cell)
-        val x = ((c.x % guide.tileWidth) + guide.tileWidth) % guide.tileWidth
-        val y = ((c.y % guide.tileHeight) + guide.tileHeight) % guide.tileHeight
-
-        var t = 0.5 +
-                0.40 * kotlin.math.cos(2.0 * Math.PI * y / guide.tileHeight + phaseY) +
-                0.10 * kotlin.math.cos(2.0 * Math.PI * x / guide.tileWidth + phaseX)
-        t += random.nextDouble(-temperatureNoise, temperatureNoise)
-        if (random.nextDouble() < accentProb) t = 1.0 - t
-        t = t.coerceIn(0.0, 1.0)
-
-        val stop = ramp.minByOrNull { kotlin.math.abs(it.temperature - t) }!!
-        cellColors[index] = stop.shades[random.nextInt(stop.shades.size)]
-    }
 }

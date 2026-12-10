@@ -69,22 +69,9 @@ data class VitrailConfig(
     /** Teintes forcées des ailes de l'ange (blanc cassé par défaut). */
     val angelWingShades: List<ColorRGBa> = LiturgicalPalettes.ANGEL_WING_SHADES,
 
-    /** Gamme de couleurs du motif raccordable (ignorée hors
-     *  PeriodicShards) — voir applyPeriodicColorField, Palette.kt. */
-    val tileColorRamp: List<ColorRampStop> = ColorRamps.ARC_EN_CIEL,
-
-    /** Palette de la famille végétale (ignorée hors BotanicalGuide) —
-     *  voir BotanicalPalettes, Botanical.kt. */
-    val botanicalPalette: BotanicalPalette = BotanicalPalettes.PRINTEMPS,
-
-    /** Baie en arc (bordure, fond en losanges, barlotières) autour de la
-     *  composition — null = pas de baie (toutes les recettes existantes).
-     *  Voir Bay.kt. */
-    val bay: BayStyle? = null,
-
     /** Format d'impression (taille réelle en mm et résolution) : taille de
      *  l'export et cadre de la composition — null = export 3600 × 2700 px
-     *  (4:3), ou 3600 × 5400 px pour une baie. Voir PrintFormat.kt. */
+     *  (4:3). Voir PrintFormat.kt. */
     val printFormat: PrintFormat? = null,
 
     /** Couleurs de la rosace (ignorées hors RosaceGuide) — voir
@@ -94,7 +81,7 @@ data class VitrailConfig(
     /** Palette par rôles des nouveaux dessins de rosace (rosace médiévale
      *  sobre ; ignorée par la rosace rayonnante, qui suit rosaceScheme) —
      *  voir RosacePalettes, Rosace.kt. */
-    val rosacePalette: RosacePalette = RosacePalettes.GRENAT_OR,
+    val rosacePalette: RosacePalette = RosacePalettes.ROUGE_A,
 
     /** Rosace en VERRE CLAIR (ornement en verre imprimé en UV opaque) : seuls
      *  la pierre et les plombs sont dessinés ; les pièces restent vides,
@@ -103,11 +90,10 @@ data class VitrailConfig(
      *  RosaceGuide. Aucun effet sur la génération ni sur les tirages. */
     val rosaceClearGlass: Boolean = false,
 
-    /** Rosace C2 noire (phase 14) : une des variantes de C2NoirVariants
-     *  (C2Noir.kt), qui fixe les couleurs, les matières, les reflets et la
-     *  couleur des plombs de la rosace C2 ; null = palettes habituelles
-     *  (rosacePalette). Ignorée hors RosaceGuide. Aucun tirage. Voir
-     *  c2NoirConfig, qui construit la recette complète d'une variante. */
+    /** Rosace C2 noire : variante (C2Noir.kt) qui fixe les couleurs, les
+     *  matières et la couleur des plombs de la rosace C2 ; null = palettes
+     *  habituelles (rosacePalette). Ignorée hors RosaceGuide. Aucun tirage.
+     *  Recette complète de la collection : C2Noire.recette (C2Noir.kt). */
     val c2Noir: C2NoirVariant? = null,
 
     /** Verre noir traversé par la lumière (brief du 23 nov. 2026) : facteur
@@ -124,13 +110,14 @@ data class VitrailConfig(
      *  du dessin inchangée. */
     val minFineLeadFactor: Double? = null,
 
-    /** Rosaces C2 : épaisseur des plombs fins PAR CATÉGORIE, en multiple de
-     *  leadStyle.width (C2 noire, phase 15) : séparations intérieures (fond,
-     *  bordure, couronne) et nervures des pétales (toutes les lignes fines à
-     *  l'intérieur d'un pétale : nervure, flamme, calice, pointe). Les plombs
-     *  structurels ne changent pas. null = épaisseur du dessin. */
-    val fineLeadJointFactor: Double? = null,
-    val fineLeadNervureFactor: Double? = null,
+    /** Rosaces : épaisseur de tous les plombs fins (entre les pièces), en
+     *  multiple de leadStyle.width ; les plombs structurels ne changent pas.
+     *  null = épaisseur du dessin. Renseignée par la palette (RosacePalette.
+     *  fineLeadFactor, Noël C2) si la recette ne la fixe pas. (Remplace le
+     *  10 déc. 2026 les deux réglages par catégorie fineLeadJointFactor et
+     *  fineLeadNervureFactor, qui n'ont jamais servi avec des valeurs
+     *  différentes.) */
+    val fineLeadFactor: Double? = null,
 
     /** Verre noir traversé par la lumière : variation de la transmission d'une
      *  pièce à l'autre (0,25 = ±25 %), déterministe (fonction de l'indice de la
@@ -163,9 +150,7 @@ data class VitrailConfig(
      *  pour les mariales A/B1/B2, 0 pour les autres). Une valeur remplace
      *  celle de la palette ; pour la C2 noire et la rosace rayonnante (qui
      *  n'ont pas de RosacePalette), elle s'ajoute à leurs couleurs. */
-    val rosaceLight: Double? = null,
-    /** Phase 22 : grisaille sur le verre givré des pétales (RosaceDetails.kt). */
-    val petalGrisaille: PetalGrisaille? = null
+    val rosaceLight: Double? = null
 )
 
 /** Phase 22 : réglage d'un rôle de pièce de rosace, appliqué au moment du
@@ -185,16 +170,6 @@ data class PieceTweak(
      *  plus égale à ce seuil (null = toutes). */
     val maxLightness: Double? = null
 )
-
-/**
- * Taille de la tuile pour les MOTIFS RACCORDABLES (pièces dessinées aux
- * 9 positions) ; null pour une image unique.
- */
-fun tileSizeOf(guide: CompositionGuide): Vector2? = when (guide) {
-    is CompositionGuide.PeriodicShards -> Vector2(guide.tileWidth, guide.tileHeight)
-    is BotanicalGuide -> Vector2(guide.tileWidth, guide.tileHeight)
-    else -> null
-}
 
 // Toute la génération (Composition → Segmentation → Palette →
 // Plomb → Verre) et le dessin sont regroupés dans cette fonction,
@@ -230,7 +205,7 @@ fun VitrailConfig.avecReglagesDePalette(): VitrailConfig {
     rosacePalette.glassTexture?.let { t ->
         if (glassStyle.textureStrength == GlassStyle().textureStrength) c = c.copy(glassStyle = c.glassStyle.copy(textureStrength = t)) }
     rosacePalette.fineLeadFactor?.let { f ->
-        if (fineLeadJointFactor == null && fineLeadNervureFactor == null) c = c.copy(fineLeadJointFactor = f, fineLeadNervureFactor = f) }
+        if (fineLeadFactor == null) c = c.copy(fineLeadFactor = f) }
     return c
 }
 
@@ -245,14 +220,11 @@ fun renderVitrail(
 ) {
     val config = recette.avecReglagesDePalette()
 
-    // Baie : l'échelle du plomb suit la largeur de la BAIE (voir
-    // bayPixelScale, Bay.kt), pas celle du canevas.
     // Fond « champ de rayons » : l'échelle suit la largeur du FORMAT (voir
     // RayFieldCompositionSystem.pixelScale, RayField.kt).
     // Format d'impression : l'échelle suit la largeur du cadre (voir
     // PrintFormat.pixelScale, PrintFormat.kt).
-    val pixelScale = config.bay?.let { bayPixelScale(it, canvasWidth, canvasHeight) }
-        ?: (config.compositionSystem as? RayFieldCompositionSystem)?.pixelScale(canvasWidth, canvasHeight)
+    val pixelScale = (config.compositionSystem as? RayFieldCompositionSystem)?.pixelScale(canvasWidth, canvasHeight)
         ?: config.framedPrintFormat()?.pixelScale(canvasWidth, canvasHeight)
         ?: requestedPixelScale
 
@@ -261,7 +233,7 @@ fun renderVitrail(
     // Génération (tirages aléatoires) : calculée une fois par recette et
     // par taille, puis réutilisée à chaque image de l'aperçu (voir
     // generateVitrail).
-    val (guide, cells, cellColors, materialVariation, bayGeometry) =
+    val (guide, cells, cellColors, materialVariation) =
         generateVitrail(config, canvasWidth, canvasHeight)
 
     // Système 4 — Plomb (épaisseur et décalage du reflet mis à l'échelle)
@@ -271,12 +243,11 @@ fun renderVitrail(
     )
 
     // Système 5 — Verre
-    // (Rosace C2 noire : couleurs, textures et reflet continu des pétales
-    // propres à la variante, voir C2Noir.kt.)
+    // (Rosace C2 noire : couleurs et textures propres à la variante, voir
+    // C2Noir.kt.)
     val c2Variant = if (guide is RosaceGuide) config.c2Noir else null
     val c2Data = if (guide is RosaceGuide && c2Variant != null) c2NoirPieceData(guide.unitPieces, c2Variant) else null
-    val c2Shade = if (guide is RosaceGuide && c2Variant != null) c2ShadeProgram(guide, c2Variant) else null
-    var glassStyleUsed = if (c2Shade != null) config.glassStyle.copy(c2Shade = c2Shade) else config.glassStyle
+    var glassStyleUsed = config.glassStyle
     if (config.darkGlassTransmission != null) glassStyleUsed = glassStyleUsed.copy(darkGlassTransmission = true)
     if (config.glassOptics != null) glassStyleUsed = glassStyleUsed.copy(optics = config.glassOptics)
     // Biseau métallique des branches d'étoile (B2), porté par la palette.
@@ -286,34 +257,17 @@ fun renderVitrail(
 
     val edgeCurveCache = mutableMapOf<String, EdgeCurve>()
 
-    // Motif raccordable : chaque pièce canonique est dessinée à 9
-    // positions (la tuile et ses 8 voisines), avec la MÊME couleur et la
-    // même matière — les pièces coupées par le bord de la tuile se
-    // raccordent ainsi exactement avec leur autre moitié. Pour toutes les
-    // autres compositions, une seule position (aucun changement).
-    val tile = if (bayGeometry != null) null else tileSizeOf(guide)
-    val tileOffsets = if (tile != null) {
-        (-1..1).flatMap { dx -> (-1..1).map { dy -> Vector2(dx * tile.x, dy * tile.y) } }
-    } else {
-        listOf(Vector2(0.0, 0.0))
-    }
-    val drawnCells = tileOffsets.flatMap { offset ->
-        cells.map { cell -> cell.map { Vector2(it.x + offset.x, it.y + offset.y) } }
-    }
 
     // Rosace : la pierre (disque plein) sous le verre. Les ouvertures du
     // remplage sont ensuite recouvertes par les pièces de verre.
     val frameOffset = config.framedPrintFormat()?.frame(canvasWidth, canvasHeight)
         ?.let { Vector2(it[0], it[1]) } ?: Vector2(0.0, 0.0)
-    if (guide is RosaceGuide && bayGeometry == null) {
+    if (guide is RosaceGuide) {
         drawRosaceStone(targetDrawer, guide, frameOffset, rosaceStoneColor(guide, config.rosaceScheme, config.rosacePalette))
     }
 
     // Remplissage (Palette + Verre)
-    val drawGlassPieces: () -> Unit = { drawnCells.forEachIndexed { drawnIndex, cell ->
-
-        // Pièce canonique d'origine (même couleur, même matière).
-        val index = drawnIndex % cells.size
+    val drawGlassPieces: () -> Unit = { cells.forEachIndexed { index, cell ->
 
         if (cell.size < 3) {
             return@forEachIndexed
@@ -359,20 +313,10 @@ fun renderVitrail(
         // Position normalisée DANS TOUT LE CANEVAS (nouveau) :
         // pilote le dégradé de lumière globale cohérent sur
         // l'ensemble du tableau (voir Glass.kt, section 4).
-        // (Motif raccordable : position de la pièce CANONIQUE ramenée
-        // dans la tuile, identique pour toutes ses copies.)
-        val canvasPosition = if (tile != null) {
-            val c = polygonCentroid(cells[index])
-            Vector2(
-                ((c.x % canvasWidth) + canvasWidth) % canvasWidth / canvasWidth,
-                ((c.y % canvasHeight) + canvasHeight) % canvasHeight / canvasHeight
-            )
-        } else {
-            Vector2(
-                cellCenter.x / canvasWidth,
-                cellCenter.y / canvasHeight
-            )
-        }
+        val canvasPosition = Vector2(
+            cellCenter.x / canvasWidth,
+            cellCenter.y / canvasHeight
+        )
 
         // Phase 22 : réglage du rôle de la pièce (couleur, texture, épaisseur).
         val tweak = if (guide is RosaceGuide && config.pieceTweaks.isNotEmpty())
@@ -405,21 +349,6 @@ fun renderVitrail(
         glassShadeStyle.parameter("textureScale", tweak?.textureScale ?:
         if (c2Data != null) c2Data.textureScales[index]
         else if (guide is RosaceGuide) guide.unitPieces.getOrNull(index)?.let { rosaceTextureScale(it.role) } ?: 1.0 else 1.0)
-        // C2 noire, reflet continu des pétales : position de la pièce dans la
-        // rosace (unités ; u vers le haut, v vers la droite), voir C2Noir.kt.
-        if (c2Shade != null && c2Data != null && guide is RosaceGuide) {
-            val cx = guide.center.x + frameOffset.x
-            val cy = guide.center.y + frameOffset.y
-            val rr = guide.radius
-            glassShadeStyle.parameter("shadeGroup", c2Data.shadeGroups[index])
-            if (!C2_SHADE_FLIP_Y) {
-                glassShadeStyle.parameter("modelOrigin", Vector2((cy - bounds.corner.y) / rr, (bounds.corner.x - cx) / rr))
-                glassShadeStyle.parameter("modelSize", Vector2(bounds.height / rr, bounds.width / rr))
-            } else {
-                glassShadeStyle.parameter("modelOrigin", Vector2((cy - bounds.corner.y - bounds.height) / rr, (bounds.corner.x - cx) / rr))
-                glassShadeStyle.parameter("modelSize", Vector2(-bounds.height / rr, bounds.width / rr))
-            }
-        }
         // Modèle optique (phase 18) : position continue sur le canevas et
         // variation d'épaisseur propre à la pièce.
         config.glassOptics?.let { o ->
@@ -487,9 +416,9 @@ fun renderVitrail(
             clear(ColorRGBa.TRANSPARENT)
             shadeStyle = null
             stroke = null
-            drawnCells.forEachIndexed { drawnIndex, cell ->
+            cells.forEachIndexed { index, cell ->
                 if (cell.size >= 3) {
-                    fill = glassPieceIdColor(drawnIndex)
+                    fill = glassPieceIdColor(index)
                     contour(if (guide is RosaceGuide) straightContour(cell)
                     else createCurvedContour(cell, edgeCurveCache, scaledCurvatureAmount))
                 }
@@ -503,18 +432,6 @@ fun renderVitrail(
         targetDrawer.shadeStyle = glassShadeStyle
     }
 
-    // Phase 22 : grisaille sur le verre givré des pétales de rosace, entre le
-    // verre et le plomb (RosaceDetails.kt).
-    if (config.petalGrisaille != null && guide is RosaceGuide && bayGeometry == null && !config.rosaceClearGlass) {
-        drawRosacePetalGrisaille(targetDrawer, guide, cells, cellColors, frameOffset, leadStyle.width, config.petalGrisaille)
-        targetDrawer.shadeStyle = glassShadeStyle
-    }
-
-    // Détails peints à la grisaille (famille végétale : barbes du blé,
-    // vrilles), entre le verre et le plomb.
-    if (guide is BotanicalGuide && bayGeometry == null) {
-        drawBotanicalPaint(targetDrawer, guide, tileOffsets, config.leadStyle.width * 0.36 * pixelScale)
-    }
 
     // Bordures (Plomb)
     // (Rosaces B et C : les plombs entre les pièces sont les plus fins de la
@@ -522,46 +439,24 @@ fun renderVitrail(
     // Leur couleur peut aussi différer (RosacePalette.leadFine : « contour
     // décoratif » plus clair que les plombs de structure).
     val baseFine = if (guide is RosaceGuide) maxOf(guide.cellLeadFactor, config.minFineLeadFactor ?: 0.0) else 1.0
-    val jointFactor = config.fineLeadJointFactor ?: baseFine
-    val nervureFactor = config.fineLeadNervureFactor ?: baseFine
-    val fineLeadFactor = if (config.fineLeadJointFactor != null || config.fineLeadNervureFactor != null)
-        minOf(jointFactor, nervureFactor) else baseFine
+    val fineLeadFactor = config.fineLeadFactor ?: baseFine
     val cellLeadStyle = if (guide is RosaceGuide && fineLeadFactor != 1.0)
         leadStyle.copy(
             width = leadStyle.width * fineLeadFactor,
             color = if (c2Variant != null) leadStyle.color else config.rosacePalette.leadFine ?: leadStyle.color
         ) else leadStyle
-    config.leadSystem.draw(targetDrawer, drawnCells, edgeCurveCache, scaledCurvatureAmount, cellLeadStyle)
-
-    // Rosace C2 : plombs fins plus épais pour une catégorie (séparations ou
-    // nervures), redessinés par-dessus, sous les plombs structurels.
-    if (guide is RosaceGuide && bayGeometry == null) {
-        if (jointFactor > fineLeadFactor)
-            drawRosaceGroupFineLeads(targetDrawer, guide, cells, C2_JOINT_ROLES, cellLeadStyle.color, leadStyle.width * jointFactor)
-        if (nervureFactor > fineLeadFactor)
-            drawRosaceGroupFineLeads(targetDrawer, guide, cells, C2_NERVURE_ROLES, cellLeadStyle.color, leadStyle.width * nervureFactor)
-    }
+    config.leadSystem.draw(targetDrawer, cells, edgeCurveCache, scaledCurvatureAmount, cellLeadStyle)
 
     // Rosace : plombs épais (dessins B et C), puis contour extérieur.
-    if (guide is RosaceGuide && bayGeometry == null) {
+    if (guide is RosaceGuide) {
         drawRosaceLeadLines(targetDrawer, guide, frameOffset, leadStyle.color, leadStyle.width, config.minFineLeadFactor ?: 0.0,
             trimEnds = config.trimLeadEnds)
-        // C2 noire (Onyx et nacre) : plombs ENTRE deux pièces du fond dans leur propre couleur.
-        c2Variant?.fieldLeadColor?.let { fc ->
-            drawC2FieldLeads(targetDrawer, guide, cells, frameOffset, ColorRGBa.fromHex(fc),
-                leadStyle.width * fineLeadFactor, leadStyle.width)
-        }
         drawRosaceRim(targetDrawer, guide, frameOffset, leadStyle.color, leadStyle.width)
         // Phase 22 : soudures aux croisements des plombs (RosaceDetails.kt).
         config.leadJoints?.let { j ->
             drawRosaceLeadJoints(targetDrawer, guide, cells, frameOffset, leadStyle.color,
                 leadStyle.width, leadStyle.width * fineLeadFactor, j)
         }
-    }
-
-    // Baie : grand plomb du pourtour et barlotières, par-dessus tout.
-    if (config.bay != null && bayGeometry != null) {
-        drawBayIron(targetDrawer, config.bay, bayGeometry, leadStyle.width)
     }
 }
 
@@ -570,14 +465,11 @@ data class GeneratedVitrail(
     val guide: CompositionGuide,
     val cells: List<List<Vector2>>,
     val cellColors: List<ColorRGBa>,
-    val materialVariation: List<Double>,
-    /** Géométrie de la baie (null sans baie). */
-    val bay: BayGeometry? = null
+    val materialVariation: List<Double>
 )
 
 // Dernières générations calculées (aperçu, aperçu 2 × 2, export) : la
-// génération peut prendre plusieurs dixièmes de seconde (motif
-// raccordable), trop pour être refaite à chaque image de l'aperçu. La
+// génération peut prendre plusieurs dixièmes de seconde, trop pour être refaite à chaque image de l'aperçu. La
 // clé est la recette ET la taille : changer l'une ou l'autre relance la
 // génération. Aucun effet sur l'image produite.
 private val generationCache = object : LinkedHashMap<Triple<VitrailConfig, Double, Double>, GeneratedVitrail>() {
@@ -613,15 +505,12 @@ private fun computeVitrail(
 
     val random = Random(config.seed)
 
-    // Baie : la composition est générée dans le rectangle de la fenêtre
-    // (mêmes tirages que sans baie), puis la baie est assemblée autour.
-    val bayGeometry = config.bay?.let { bayGeometry(it, canvasWidth, canvasHeight) }
     // Format d'impression : la composition est générée dans un cadre aux
     // proportions du format (mêmes tirages), puis placée au centre du
     // canevas (voir PrintFormat.kt).
     val printFrame = config.framedPrintFormat()?.frame(canvasWidth, canvasHeight)
-    val contentWidth = bayGeometry?.generationWidth ?: printFrame?.get(2) ?: canvasWidth
-    val contentHeight = bayGeometry?.generationHeight ?: printFrame?.get(3) ?: canvasHeight
+    val contentWidth = printFrame?.get(2) ?: canvasWidth
+    val contentHeight = printFrame?.get(3) ?: canvasHeight
 
     // Système 1 — Composition
     val guide = config.compositionSystem.generate(
@@ -659,10 +548,6 @@ private fun computeVitrail(
     // - ange rayonnant : poitrine sombre (teinte de la saison), tête et
     //   ailes en blanc cassé, nimbe doré, cou et robe en ivoire doré
     //   (applyRadiantAngelColors) ;
-    // - motif raccordable : champ de couleur périodique
-    //   (applyPeriodicColorField) ;
-    // - famille végétale : couleur selon le rôle de chaque pièce
-    //   (applyBotanicalColors, Botanical.kt) ;
     // - fond « champ de rayons » : teintes alternées d'un rayon à l'autre
     //   (applyRayFieldColors, RayField.kt) ;
     // - rosace : couleur selon le type et la position de chaque pièce
@@ -695,19 +580,6 @@ private fun computeVitrail(
             wingShades = config.angelWingShades,
             random = random
         )
-        is CompositionGuide.PeriodicShards -> applyPeriodicColorField(
-            guide = guide,
-            cells = cells,
-            cellColors = cellColors,
-            ramp = config.tileColorRamp,
-            random = random
-        )
-        is BotanicalGuide -> applyBotanicalColors(
-            guide = guide,
-            cellColors = cellColors,
-            palette = config.botanicalPalette,
-            random = random
-        )
         is RayFieldGuide -> applyRayFieldColors(
             guide = guide,
             cellColors = cellColors,
@@ -734,12 +606,6 @@ private fun computeVitrail(
 
     // Système 5 — Verre (variation de matière de chaque pièce)
     val materialVariation = config.glassSystem.assignMaterialVariation(cells.size, random)
-
-    if (config.bay != null && bayGeometry != null) {
-        val (bayCells, bayColors, bayMaterial) =
-            assembleBay(config, config.bay, bayGeometry, cells, cellColors, materialVariation)
-        return GeneratedVitrail(guide, bayCells, bayColors, bayMaterial, bayGeometry)
-    }
 
     // Format d'impression : pièces décalées dans le cadre centré (après tous
     // les tirages et post-traitements, qui travaillent dans le cadre).

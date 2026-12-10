@@ -11,6 +11,17 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
+/**
+ * Or vif commun aux croix : anneau doré de la croix celtique, cœur doré des
+ * motifs de la croix rondouillarde (RoundedPatterns.kt). Un jaune d'or vif ;
+ * l'or des auréoles (ANGEL_HALO_SHADES, #D9A441), essayé d'abord, tirait vers
+ * l'ocre et paraissait terne. (Anciennement BayStyle.BORDER_GOLD, l'or de la
+ * bordure des baies, retirées le 9 déc. 2026 ; mêmes couleurs.)
+ */
+val CROSS_GOLD: List<ColorRGBa> = listOf(
+    ColorRGBa.fromHex("#F2C230"), ColorRGBa.fromHex("#F6CF4A"), ColorRGBa.fromHex("#E9B526")
+)
+
 // --------------------------------------------------
 // CROIX DESSINÉES — croix tréflée, croix celtique
 // --------------------------------------------------
@@ -34,7 +45,7 @@ import kotlin.random.Random
 //   de l'anneau est garni de pièces de couleur (la « gloire »), les rayons
 //   partent de l'extérieur de l'anneau.
 //
-// Construction (même principe que la baie, Bay.kt) : toutes les lignes
+// Construction : toutes les lignes
 // utiles — contours des bras, des lobes, du médaillon et de l'anneau
 // (cercles approchés par des polygones), coupes des bras, bords et coupes
 // des rayons — sont versées dans un arrangement plan
@@ -215,9 +226,9 @@ fun applyShapedCrossColors(
                 val tier = guide.tiers.getOrElse(i) { -1 }
                 cellColors[i] = pick(if (guide.tierShades != null && tier >= 0) guide.tierShades[tier] else armShades)
             }
-            // anneau doré : l'or vif de la bordure des baies (BayStyle.BORDER_GOLD),
+            // anneau doré : l'or vif commun aux croix (CROSS_GOLD),
             // le même pour toutes les palettes (cohérence entre les designs)
-            ShapedCrossRole.RING -> cellColors[i] = pick(if (guide.ringGold) BayStyle.BORDER_GOLD else armShades)
+            ShapedCrossRole.RING -> cellColors[i] = pick(if (guide.ringGold) CROSS_GOLD else armShades)
             ShapedCrossRole.GLORY, ShapedCrossRole.RAY -> {}
         }
     }

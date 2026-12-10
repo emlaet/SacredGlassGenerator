@@ -10,9 +10,9 @@ import kotlin.math.sqrt
 // ARRANGEMENT PLAN — découpe de polygones par des lignes quelconques
 // --------------------------------------------------
 //
-// Outils géométriques génériques utilisés par les compositions à
-// « lignes maîtresses + éclats » (PeriodicShardsSegmentationSystem,
-// Segmentation.kt), mais sans rien de propre à un style :
+// Outils géométriques génériques, sans rien de propre à un style (croix
+// dessinées, croix rondouillarde, champ de rayons ; créés d'abord pour le
+// motif raccordable « lignes maîtresses + éclats », retiré le 9 déc. 2026) :
 //
 // - polygonizeSegments() : à partir d'un ensemble de segments qui se
 //   croisent (ondulations, droites, cercles approchés par des segments),

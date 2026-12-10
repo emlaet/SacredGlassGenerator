@@ -66,7 +66,7 @@ data class RoundedCrossColors(
 /**
  * Couleurs de la palette pour les motifs : principale (coloredMainShades),
  * claire et profonde (même choix que roundedCrossShades), ivoire des bras
- * des croix, or vif de la bordure des baies (BayStyle.BORDER_GOLD), crème.
+ * des croix, or vif commun aux croix (CROSS_GOLD, ShapedCross.kt), crème.
  */
 fun LiturgicalPalette.roundedCrossColors(): RoundedCrossColors {
     val tiers = roundedCrossShades(RoundedCrossScheme.PINWHEEL)   // [claire, principale, profonde]
@@ -88,12 +88,13 @@ fun LiturgicalPalette.roundedCrossColors(): RoundedCrossColors {
     return RoundedCrossColors(
         main = tiers[1][0], light = tiers[0][0], deep = tiers[2][0],
         ivory = LiturgicalPalettes.CROSS_ARM_SHADES,
-        gold = BayStyle.BORDER_GOLD[0],
+        gold = CROSS_GOLD[0],
         cream = ColorRGBa.fromHex("#F7EFDD")
     )
 }
 
-/** Mélange de deux couleurs, construit par fromHex (voir fromHsl, Bay.kt : linéarité). */
+/** Mélange de deux couleurs, construit par fromHex (et non par le constructeur
+ *  ColorRGBa(r, g, b), linéaire par défaut). */
 private fun mixColor(a: ColorRGBa, b: ColorRGBa, t: Double): ColorRGBa {
     fun h(x: Double) = "%02X".format(Math.round(x.coerceIn(0.0, 1.0) * 255).toInt())
     val u = t.coerceIn(0.0, 1.0)

@@ -140,8 +140,8 @@ class RayFieldCompositionSystem(
     /**
      * Échelle des valeurs en pixels absolus (plomb, courbure) : rapport
      * entre la largeur du format dans ce canevas et sa largeur dans
-     * l'aperçu de référence (768 × 576). Même principe que bayPixelScale
-     * (Bay.kt) : l'aperçu et l'export gardent les mêmes proportions.
+     * l'aperçu de référence (768 × 576) : l'aperçu et l'export gardent les
+     * mêmes proportions.
      */
     fun pixelScale(canvasWidth: Double, canvasHeight: Double): Double =
         frame(canvasWidth, canvasHeight)[2] / frame(768.0, 576.0)[2]
@@ -312,7 +312,7 @@ fun LiturgicalPalette.rayFieldShades(): List<List<ColorRGBa>> {
     if (lum != null) return lum.white.map { listOf(it) }
     val main = coloredMainShades().first()
     fun hex2(v: Double) = "%02X".format(Math.round(v.coerceIn(0.0, 1.0) * 255).toInt())
-    // construite par fromHex (voir fromHsl, Bay.kt : le constructeur
+    // construite par fromHex (le constructeur
     // ColorRGBa(r, g, b) déclare la couleur linéaire et l'éclaircit)
     val darker = ColorRGBa.fromHex("#" + hex2(main.r * 0.82) + hex2(main.g * 0.82) + hex2(main.b * 0.82))
     return listOf(listOf(darker), listOf(main))
@@ -361,7 +361,7 @@ object RayFieldBackgrounds {
         val darker = if (lum(a) <= lum(b)) a else b
         val factor = if (lum(darker) < 0.5) 0.65 else 0.90
         fun hex2(v: Double) = "%02X".format(Math.round(v.coerceIn(0.0, 1.0) * 255).toInt())
-        // construite par fromHex (voir fromHsl, Bay.kt : linéarité)
+        // construite par fromHex (linéarité du constructeur ColorRGBa(r, g, b))
         return listOf(ColorRGBa.fromHex("#" + hex2(darker.r * factor) + hex2(darker.g * factor) + hex2(darker.b * factor)))
     }
 

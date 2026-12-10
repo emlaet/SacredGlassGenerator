@@ -5,8 +5,6 @@ import org.locationtech.jts.geom.GeometryFactory
 import org.locationtech.jts.geom.LineString
 import org.locationtech.jts.geom.Polygon
 import org.locationtech.jts.geom.util.AffineTransformation
-import org.locationtech.jts.operation.buffer.BufferOp
-import org.locationtech.jts.operation.buffer.BufferParameters
 import org.locationtech.jts.operation.overlayng.OverlayNG
 import org.locationtech.jts.operation.overlayng.OverlayNGRobust
 import org.locationtech.jts.operation.polygonize.Polygonizer
@@ -16,29 +14,28 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
-import kotlin.math.sqrt
 import kotlin.random.Random
 
 // --------------------------------------------------
-// ROSACES B ET C (dessins retenus le 1er nov. 2026)
+// ROSACES B1, B2 ET C2 (dessins de la collection)
 // --------------------------------------------------
 //
-// Trois familles de composition, chacune avec sa propre logique (règle 7),
-// portées du prototype Python (claude/prototype_rosace_trois_styles.py,
-// documents du projet : design_B2, design_C2, design_C4) :
+// Deux familles de composition, chacune avec sa propre logique (règle 7),
+// portées du prototype Python (claude/prototype_rosace_trois_styles.py) :
 //
-// - B, CURVILIGNE (flamboyant → Art nouveau) : remplage en pierre fait de
-//   courbes ; 12 soufflets jointifs en forme de flamme (avec un soufflet
-//   intérieur), mouchettes entre eux, hexalobe central ; couronne de 24
-//   lancettes à tête en accolade (une traverse droite + une traverse en arc),
-//   petits points dorés au bord. Pas de croix.
-// - C « DALLE » (contemporain) : pas de pierre ; meneaux radiaux épais (un sur
-//   deux plus marqué) et anneaux inégaux, panneaux droits ; croix claire dans
-//   les quatre axes, jusqu'au centre.
-// - C « ARCADES » (contemporain) : pas de pierre ; secteurs de largeurs
-//   différentes (panneau large sur l'axe), lancettes à tête en plein cintre,
-//   un oculus par secteur coupé par un rayon ; croix portée par les panneaux
-//   des axes.
+// - B « orientale » (B1 amandes, B2 étoile) : remplage en pierre fait de
+//   courbes ; motif central propre à chaque dessin (AlmondMotif,
+//   StarMotif), médaillon ; couronne de 24 lancettes à tête en accolade
+//   (une traverse droite + une traverse en arc), petits points dorés au
+//   bord.
+// - C2 « Croix fleurie » (calice doré) : pas de pierre, tout en verre ;
+//   croix évasée, quatre pétales sur les diagonales (buildCrossFlower).
+//
+// Le dessin A (médiéval) est dans Rosace.kt. Les dessins non retenus (B
+// curviligne d'origine à soufflets, B2 à médaillon quadrilobe, B3 anneaux
+// et entrelacs, C « dalle », C contemporaine, C « arcades », C2 version B
+// « or discret », E Art nouveau) ont été retirés le 10 déc. 2026
+// (historique Git).
 //
 // Couleurs : une RosacePalette (VitrailConfig.rosacePalette, Rosace.kt) ;
 // chaque pièce porte son RÔLE (out0, mid1, cen0, gold…), la couleur en
@@ -46,36 +43,23 @@ import kotlin.random.Random
 //
 // Plombs hiérarchisés, comme dans le prototype : les plombs entre les pièces
 // sont les FINS (0,6 × la largeur de la recette) ; par-dessus, les plombs
-// secondaires (1,0 ×) et de structure (B : 1,6 × autour de chaque ouverture
-// de la pierre ; C « dalle » : 2,4 × ; C « arcades » : 2,2 ×).
+// secondaires et de structure (B : 1,6 × autour de chaque ouverture de la
+// pierre ; C2 : voir buildCrossFlower).
 //
 // Différences avec le prototype :
 // - les pièces « à trous » (une pièce qui en entoure d'autres) n'existent
 //   pas dans le générateur : elles sont recoupées par un rayon passant par
-//   chaque trou (B : soufflets et bande des points dorés ; C « arcades » :
-//   panneau autour de chaque oculus), ce qui garde la symétrie ;
-// - les dessins C sont agrandis de 0,965 à 1 : le verre va jusqu'au contour
+//   chaque trou, ce qui garde la symétrie ;
+// - le dessin C2 est agrandi de 0,965 à 1 : le verre va jusqu'au contour
 //   extérieur (dans le prototype, un mince anneau vide restait autour).
 //
 // Réglés pour 12 rotations (les dessins validés) ; d'autres nombres sont
-// possibles mais n'ont pas été évalués. La croix des dessins C demande un
-// multiple de 4.
-
-/** Rosace B, curviligne. Voir l'en-tête de RosaceStyles.kt. */
-data class CurvilinearRosaceCompositionSystem(
-    val rotations: Int = 12,
-    val sizeRatio: Double = 0.96,
-    val orientationDegrees: Double = -90.0
-) : CompositionSystem {
-    override fun generate(width: Double, height: Double, targetRegions: Int, random: Random): CompositionGuide =
-        StyledRosace.of(StyledRosace.Style.CURVILINEAR, rotations).place(width, height, sizeRatio, orientationDegrees)
-}
+// possibles mais n'ont pas été évalués. C2 : quatre axes, le nombre de
+// rotations n'intervient pas.
 
 /** Rosace B « orientale » (brief du 2 nov. 2026) : la périphérie de B, avec
- *  un nouveau motif central. variant : ORIENTAL_ALMONDS (B1, amandes),
- *  ORIENTAL_STAR (B2, étoile entrelacée, médaillon en étoile),
- *  ORIENTAL_STAR_FOIL (B2, médaillon architectural en quadrilobe),
- *  ORIENTAL_RINGS (B3, anneaux) ou ORIENTAL_INTERLACE (B3, vrai entrelacs). */
+ *  un motif central. variant : ORIENTAL_ALMONDS (B1, amandes) ou
+ *  ORIENTAL_STAR (B2, étoile entrelacée, médaillon en étoile). */
 data class OrientalRosaceCompositionSystem(
     val variant: StyledRosace.Style = StyledRosace.Style.ORIENTAL_ALMONDS,
     val rotations: Int = 12,
@@ -86,32 +70,20 @@ data class OrientalRosaceCompositionSystem(
         StyledRosace.of(variant, rotations).place(width, height, sizeRatio, orientationDegrees)
 }
 
-/** Rosace C contemporaine, sans damier (brief du 2 nov. 2026). Quatre axes :
- *  le nombre de rotations n'intervient pas. */
-data class ContemporaryRosaceCompositionSystem(
-    val sizeRatio: Double = 0.96,
-    val orientationDegrees: Double = -90.0
-) : CompositionSystem {
-    override fun generate(width: Double, height: Double, targetRegions: Int, random: Random): CompositionGuide =
-        StyledRosace.of(StyledRosace.Style.CONTEMPORARY, 12).place(width, height, sizeRatio, orientationDegrees)
-}
-
 /** Rosace C2 « Croix fleurie » (briefs du 17 nov. 2026) : croix évasée et
- *  quatre pétales en amande sur les diagonales. calyx = true : version A,
- *  « calice » (la couronne dorée remonte dans la base des pétales) ; false :
- *  version B, « or discret » (l'or reste à la base des flammes intérieures).
- *  Quatre axes : le nombre de rotations n'intervient pas. */
+ *  quatre pétales en amande sur les diagonales, version A « calice » (la
+ *  couronne dorée remonte dans la base des pétales). Quatre axes : le
+ *  nombre de rotations n'intervient pas. (Le paramètre calyx et la version
+ *  B « or discret » ont été retirés le 10 déc. 2026.) */
 data class CrossFlowerRosaceCompositionSystem(
-    val calyx: Boolean = false,
     val sizeRatio: Double = 0.96,
     val orientationDegrees: Double = -90.0,
-    /** Silhouette de la croix (phase 14) : CrossFlowerShape.C2 = la croix de
-     *  référence, inchangée ; CrossFlowerShape.ON1 = croix moins évasée
-     *  (Onyx et nacre, ON-K4). Les pièces du fond voisines s'ajustent. */
+    /** Silhouette de la croix : CrossFlowerShape.C2 = la croix de
+     *  référence. Les pièces du fond voisines s'ajustent. */
     val crossShape: CrossFlowerShape = CrossFlowerShape.C2
 ) : CompositionSystem {
     override fun generate(width: Double, height: Double, targetRegions: Int, random: Random): CompositionGuide =
-        StyledRosace.of(if (calyx) StyledRosace.Style.CROSS_FLOWER_CALYX else StyledRosace.Style.CROSS_FLOWER, 12, crossShape)
+        StyledRosace.of(StyledRosace.Style.CROSS_FLOWER_CALYX, 12, crossShape)
             .place(width, height, sizeRatio, orientationDegrees)
 }
 
@@ -125,45 +97,12 @@ data class CrossFlowerShape(val hw0: Double, val hw1: Double, val flareExponent:
     companion object {
         /** Croix de référence de C2 (dessin validé le 17 nov. 2026). */
         val C2 = CrossFlowerShape(0.045, 0.135, 1.6)
-        /** ON1, croix moins évasée (phase 12, Onyx et nacre : ON-K4). */
-        val ON1 = CrossFlowerShape(0.045, 0.105, 1.6)
     }
-}
-
-/** Rosace E, Art nouveau (brief du 2 nov. 2026). */
-data class ArtNouveauRosaceCompositionSystem(
-    val rotations: Int = 12,
-    val sizeRatio: Double = 0.96,
-    val orientationDegrees: Double = -90.0
-) : CompositionSystem {
-    override fun generate(width: Double, height: Double, targetRegions: Int, random: Random): CompositionGuide =
-        StyledRosace.of(StyledRosace.Style.ART_NOUVEAU, rotations).place(width, height, sizeRatio, orientationDegrees)
-}
-
-/** Rosace C « dalle ». Voir l'en-tête de RosaceStyles.kt. */
-data class SlabRosaceCompositionSystem(
-    val rotations: Int = 12,
-    val sizeRatio: Double = 0.96,
-    val orientationDegrees: Double = -90.0
-) : CompositionSystem {
-    override fun generate(width: Double, height: Double, targetRegions: Int, random: Random): CompositionGuide =
-        StyledRosace.of(StyledRosace.Style.SLAB, rotations).place(width, height, sizeRatio, orientationDegrees)
-}
-
-/** Rosace C « arcades ». Voir l'en-tête de RosaceStyles.kt. */
-data class ArcadeRosaceCompositionSystem(
-    val rotations: Int = 12,
-    val sizeRatio: Double = 0.96,
-    val orientationDegrees: Double = -90.0
-) : CompositionSystem {
-    override fun generate(width: Double, height: Double, targetRegions: Int, random: Random): CompositionGuide =
-        StyledRosace.of(StyledRosace.Style.ARCADE, rotations).place(width, height, sizeRatio, orientationDegrees)
 }
 
 // ================================================================ outils (JTS)
 
 private val SGF = GeometryFactory()
-private val sqrt3 = sqrt(3.0)
 
 private fun sPolar(r: Double, a: Double) = Coordinate(r * cos(a), r * sin(a))
 private fun sLine(cs: List<Coordinate>): LineString = SGF.createLineString(cs.toTypedArray())
@@ -173,7 +112,6 @@ private fun sUnion(gs: List<Geometry>): Geometry = OverlayNGRobust.union(gs)
 private fun sInter(a: Geometry, b: Geometry): Geometry = OverlayNGRobust.overlay(a, b, OverlayNG.INTERSECTION)
 private fun sDiff(a: Geometry, b: Geometry): Geometry = OverlayNGRobust.overlay(a, b, OverlayNG.DIFFERENCE)
 private fun sRotate(g: Geometry, a: Double): Geometry = AffineTransformation.rotationInstance(a).transform(g)
-private fun sMirror(g: Geometry): Geometry = AffineTransformation.scaleInstance(1.0, -1.0).transform(g)
 
 private fun sPolygons(g: Geometry): List<Polygon> = when (g) {
     is Polygon -> if (g.isEmpty) emptyList() else listOf(g)
@@ -236,20 +174,6 @@ private fun sSplit(poly: Polygon, lines: List<LineString>): List<Polygon> {
     return parts.ifEmpty { listOf(poly) }
 }
 
-/** Lignes d'une demi-secteur → disque entier (miroir, puis rotations). */
-private fun <T> sReplicate(lines: List<Pair<LineString, T>>, n: Int): List<Pair<LineString, T>> {
-    val out = mutableListOf<Pair<LineString, T>>()
-    for ((ln, cl) in lines) {
-        val m = sMirror(ln)
-        for (i in 0 until n) {
-            val a = i * 2 * PI / n
-            out.add((sRotate(ln, a) as LineString) to cl)
-            out.add((sRotate(m, a) as LineString) to cl)
-        }
-    }
-    return out
-}
-
 /** Prolonge une ligne ouverte de eps à ses deux bouts : posée sur une autre
  *  ligne, elle la croise franchement (pas d'interstice dû aux arrondis). */
 private fun sExtend(ln: LineString, eps: Double = 0.004): LineString {
@@ -273,15 +197,6 @@ private fun sArrangement(lines: List<LineString>, r: Double = 0.965): List<Polyg
     pz.add(sUnion(all))
     val inside = disc.buffer(1e-6)
     return pz.polygons.map { it as Polygon }.filter { it.area > 2e-6 && inside.contains(it.interiorPoint) }
-}
-
-/** Point ramené dans la demi-secteur : (rayon, angle local ≥ 0, numéro du secteur). */
-private fun sCanon(x: Double, y: Double, n: Int): Triple<Double, Double, Int> {
-    val r = hypot(x, y)
-    val a = atan2(y, x)
-    val step = 2 * PI / n
-    val k = sRound(a / step)
-    return Triple(r, abs(a - k * step), k.mod(n.toLong()).toInt())
 }
 
 /**
@@ -323,34 +238,16 @@ class StyledRosace private constructor(val style: Style, val rotations: Int,
                                        val crossShape: CrossFlowerShape = CrossFlowerShape.C2) {
 
     enum class Style {
-        /** B, curviligne : soufflets (dessin d'origine). */
-        CURVILINEAR,
         /** B1, orientale : amandes à double contour. */
         ORIENTAL_ALMONDS,
         /** B2, orientale : étoile entrelacée, médaillon en étoile rayonnante. */
         ORIENTAL_STAR,
-        /** B2, orientale : étoile entrelacée, médaillon architectural (quadrilobe). */
-        ORIENTAL_STAR_FOIL,
-        /** B3, orientale : chaîne d'anneaux entrelacés (amandes et étoile). */
-        ORIENTAL_RINGS,
-        /** B3, orientale : vrai entrelacs (guillochis à deux brins autour de disques). */
-        ORIENTAL_INTERLACE,
-        /** C « dalle » (dessin d'origine, en damier). */
-        SLAB,
-        /** C contemporaine, sans damier : croix pattée, arcs sur les diagonales. */
-        CONTEMPORARY,
-        /** C « arcades » (piste D du brief). */
-        ARCADE,
-        /** C2 « Croix fleurie », version B : or discret (base des flammes). */
-        CROSS_FLOWER,
         /** C2 « Croix fleurie », version A : calice doré. */
-        CROSS_FLOWER_CALYX,
-        /** E, Art nouveau : coups de fouet, anneau ondulé. */
-        ART_NOUVEAU
+        CROSS_FLOWER_CALYX
     }
 
-    /** Pierre sous le verre : les dessins B (et ses variantes). */
-    private val stoneStyles = setOf(Style.CURVILINEAR, Style.ORIENTAL_ALMONDS, Style.ORIENTAL_STAR, Style.ORIENTAL_STAR_FOIL, Style.ORIENTAL_RINGS, Style.ORIENTAL_INTERLACE)
+    /** Pierre sous le verre : les dessins B. */
+    private val stoneStyles = setOf(Style.ORIENTAL_ALMONDS, Style.ORIENTAL_STAR)
 
     class Lead(val coords: List<Coordinate>, val closed: Boolean, val factor: Double)
 
@@ -373,14 +270,8 @@ class StyledRosace private constructor(val style: Style, val rotations: Int,
     init {
         require(rotations in 4..48) { "rotations doit être entre 4 et 48 (reçu : $rotations)" }
         when (style) {
-            Style.CURVILINEAR, Style.ORIENTAL_ALMONDS, Style.ORIENTAL_STAR, Style.ORIENTAL_STAR_FOIL,
-            Style.ORIENTAL_RINGS, Style.ORIENTAL_INTERLACE -> buildCurvilinear()
-            Style.SLAB -> buildSlab()
-            Style.CONTEMPORARY -> buildContemporary()
-            Style.ARCADE -> buildArcade()
-            Style.CROSS_FLOWER -> buildCrossFlower(calyx = false, shape = crossShape)
-            Style.CROSS_FLOWER_CALYX -> buildCrossFlower(calyx = true, shape = crossShape)
-            Style.ART_NOUVEAU -> buildArtNouveau()
+            Style.ORIENTAL_ALMONDS, Style.ORIENTAL_STAR -> buildOriental()
+            Style.CROSS_FLOWER_CALYX -> buildCrossFlower(shape = crossShape)
         }
         if (style !in stoneStyles) scaleToUnit(1.0 / 0.965)
     }
@@ -422,9 +313,9 @@ class StyledRosace private constructor(val style: Style, val rotations: Int,
         return RosaceGuide(cells, null, unit, pl.center, pl.radius, hasStone = hasStone, cellLeadFactor = FINE, leadLines = lines)
     }
 
-    // ------------------------------------------------------------ B — curviligne
+    // ------------------------------------------------------------ B — orientale (B1, B2)
 
-    private fun buildCurvilinear() {
+    private fun buildOriental() {
         val n = rotations
         val s = 2 * PI / n
         val h = s / 2
@@ -438,15 +329,11 @@ class StyledRosace private constructor(val style: Style, val rotations: Int,
         val sk = mutableListOf<Pair<LineString, Double>>(
             sCirc(o, rOut, 720) to w1 * 1.3, sCirc(o, rC, 480) to w1, sCirc(o, rM, 720) to w1
         )
-        // motif central (entre le médaillon et le cercle médian) : les soufflets
-        // d'origine, ou l'un des trois motifs « orientaux » (B1, B2, B3)
+        // motif central (entre le médaillon et le cercle médian) : B1 ou B2
         val motif: CentreMotif = when (style) {
             Style.ORIENTAL_ALMONDS -> AlmondMotif(n, rC, rM, w2, w3)
             Style.ORIENTAL_STAR -> StarMotif(n, rC, rM, w2, w3, starMedallion = true)
-            Style.ORIENTAL_STAR_FOIL -> StarMotif(n, rC, rM, w2, w3, starMedallion = false)
-            Style.ORIENTAL_RINGS -> RingMotif(n, rC, rM, w2, w3)
-            Style.ORIENTAL_INTERLACE -> if (n % 2 == 0) InterlaceMotif(n, rC, rM) else RingMotif(n, rC, rM, w2, w3)
-            else -> SouffletMotif(n, rC, rM, w2, w3)
+            else -> error("buildOriental : dessin B attendu (reçu : $style)")
         }
         sk.addAll(motif.lines)
         sk.addAll(motif.medallion)
@@ -540,217 +427,6 @@ class StyledRosace private constructor(val style: Style, val rotations: Int,
         return left + right.drop(1)
     }
 
-    // ------------------------------------------------------------ C — « dalle »
-
-    private fun buildSlab() {
-        val n = rotations
-        val s = 2 * PI / n
-        val h = s / 2
-        val rr = listOf(0.0, 0.13, 0.33, 0.58, 0.80, 0.965)
-        val o = Coordinate(0.0, 0.0)
-        val lines = mutableListOf<Pair<LineString, String>>()
-        for ((r, cl) in listOf(rr[1] to "second", rr[2] to "struct", rr[3] to "second", rr[4] to "struct")) {
-            lines.add(sCirc(o, r, 720) to cl)
-        }
-        val w3 = 0.30 * h
-        val w4a = 0.42 * h
-        val w5 = 0.50 * h
-        val sec = listOf(
-            sLine(listOf(sPolar(rr[1], h), sPolar(rr[2], h))) to "second",
-            sLine(listOf(sPolar(rr[2], w3), sPolar(rr[3], w3))) to "second",
-            sLine(listOf(sPolar(rr[3], w4a), sPolar(rr[4], w4a))) to "second",
-            sLine(listOf(sPolar(0.69, 0.0), sPolar(0.69, h))) to "fine",
-            sLine(listOf(sPolar(rr[4], w5), sPolar(rr[5], w5))) to "second"
-        )
-        lines.addAll(sReplicate(sec, n))
-        // meneaux : un sur deux plus marqué
-        val big = sLine(listOf(sPolar(rr[2], h), sPolar(rr[5], h)))
-        for (i in 0 until n) lines.add((sRotate(big, i * s) as LineString) to (if (i % 2 == 0) "struct" else "second"))
-        for (k in 0 until 4) lines.add(sLine(listOf(o, sPolar(rr[1], k * PI / 2))) to "fine")
-        val faces = sArrangement(lines.map { it.first })
-        val crossOn = n % 4 == 0
-        for (f in faces) {
-            val p = f.interiorPoint.coordinate
-            val (r, la, _) = sCanon(p.x, p.y, n)
-            val sectorK = sRound(atan2(p.y, p.x) / s).mod(n.toLong()).toInt()
-            val onAxis = crossOn && sectorK % (n / 4) == 0
-            val role = when {
-                r < rr[1] -> if (r < 0.05) "gold" else "cen0"
-                r < rr[2] -> if (onAxis) "cross" else "cen1"
-                r < rr[3] -> if (la < w3) (if (onAxis) "cross" else "mid1") else "mid0"
-                r < rr[4] -> if (la < w4a) (if (onAxis) "cross" else if (r < 0.69) "mid0" else "out1")
-                else (if (r < 0.69) "out0" else "deep")
-                else -> if (la < w5) (if (onAxis) "cen1" else "out0") else (if (sectorK % 2 == 0) "acc" else "deep")
-            }
-            add(f, role)
-        }
-        addClassLeads(lines, mapOf("struct" to 2.4, "second" to 1.0))
-    }
-
-    // ------------------------------------------------------------ C — « arcades »
-
-    private fun buildArcade() {
-        val n = rotations
-        val s = 2 * PI / n
-        val h = s / 2
-        val r0 = 0.15
-        val r1 = 0.36
-        val r2 = 0.52
-        val r3 = 0.62
-        val r4 = 0.84
-        val r5 = 0.965
-        val wb = 0.6 * h   // demi-largeur du panneau large
-        val o = Coordinate(0.0, 0.0)
-        val lines = mutableListOf(
-            sCirc(o, r0, 480) to "struct", sCirc(o, r1, 600) to "struct",
-            sCirc(o, r3, 720) to "struct", sCirc(o, r4, 720) to "second"
-        )
-        val pb = sPolar(r2, wb)
-        val cc = Coordinate(r2 * cos(wb), 0.0)
-        val rad = pb.y
-        val ocC = Coordinate(0.73, 0.0)
-        val ocR = 0.072
-        val sec = listOf(
-            sLine(listOf(sPolar(r0, h), sPolar(r5, h))) to "struct",          // frontière de secteur
-            sLine(listOf(sPolar(r1, wb), sPolar(r2, wb))) to "second",        // bord de la lancette
-            sLine(listOf(sPolar(r3, wb), sPolar(r5, wb))) to "second",        // bord du panneau large
-            sLine((0..24).map { k -> val t = PI / 2 * k / 24; Coordinate(cc.x + rad * cos(t), cc.y + rad * sin(t)) }) to "second",  // plein cintre
-            sLine(listOf(sPolar(0.44, 0.0), sPolar(0.44, wb))) to "fine",     // traverse
-            sLine((0..48).map { k -> val t = PI * k / 48; Coordinate(ocC.x + ocR * cos(t), ocR * sin(t)) }) to "second",  // oculus
-            sLine(listOf(Coordinate(ocC.x - ocR, 0.0), Coordinate(ocC.x + ocR, 0.0))) to "fine"
-        )
-        lines.addAll(sReplicate(sec, n))
-        for (k in 0 until 4) lines.add(sLine(listOf(o, sPolar(r0, k * PI / 2))) to "fine")
-        val faces = sArrangement(lines.map { it.first })
-        val crossOn = n % 4 == 0
-        for (f in faces) {
-            val p = f.interiorPoint.coordinate
-            val (r, la, _) = sCanon(p.x, p.y, n)
-            val sectorK = sRound(atan2(p.y, p.x) / s).mod(n.toLong()).toInt()
-            val onAxis = crossOn && sectorK % (n / 4) == 0
-            val lx = r * cos(la)
-            val ly = r * sin(la)
-            val wide = la < wb
-            val inLancet = wide && (r < r2 || hypot(lx - cc.x, ly - cc.y) < rad)
-            val inOc = hypot(lx - ocC.x, ly - ocC.y) < ocR
-            val role = when {
-                r < r0 -> if (r < 0.05) "gold" else "cen0"
-                r < r1 -> if (onAxis) "cross" else "cen1"
-                r < r3 -> if (inLancet) (if (onAxis) "cross" else if (r < 0.44) "mid1" else "mid0") else "out1"
-                r < r4 -> if (inOc) (if (onAxis) "cross" else "cen1") else if (wide) "mid0" else "out0"
-                else -> if (wide) (if (onAxis) "cen1" else "out1") else "deepBig"
-            }
-            add(f, role)
-        }
-        addClassLeads(lines, mapOf("struct" to 2.2, "second" to 1.0))
-    }
-
-    // ------------------------------------------------------------ C — contemporaine (sans damier)
-
-    /**
-     * C, contemporaine, sans damier (brief du 2 nov. 2026). Construction à
-     * quatre axes, indépendante du nombre de rotations :
-     * - la CROIX : quatre bras lumineux qui s'évasent doucement vers le bord
-     *   (côtés légèrement courbes, croix pattée), coupés par les anneaux ;
-     * - sur les quatre diagonales : une lancette à tête en arc brisé, puis un
-     *   panneau étroit dans la couronne extérieure ;
-     * - entre les deux : de grands panneaux trapézoïdaux, sans alternance de
-     *   couleurs — un dégradé du centre (rose) vers le bord (grenat), la
-     *   couronne extérieure partagée en deux par un anneau (r4).
-     */
-    private fun buildContemporary() {
-        val r0 = 0.12
-        val r1 = 0.30
-        val r2 = 0.55
-        val r3 = 0.78
-        val rOut = 0.965
-        val hw0 = 0.045       // demi-largeur d'un bras au centre
-        val hw1 = 0.135       // demi-largeur d'un bras au bord
-        val hb = 0.06         // demi-largeur de la lancette diagonale
-        val hp = 0.085        // demi-largeur du panneau diagonal extérieur
-        val ratio = 1.4       // arc brisé de la lancette (rayon = ratio × ouverture)
-        val archH = 2 * hb * sqrt(ratio * ratio - (ratio - 0.5) * (ratio - 0.5))
-        val apex = r3 - 0.02
-        val spring = apex - archH
-        val arcR = ratio * 2 * hb
-        val arcC = Coordinate(spring, hb - arcR)   // centre de l'arc du côté +y
-        val o = Coordinate(0.0, 0.0)
-        fun armHalf(x: Double) = hw0 + (hw1 - hw0) * ((x - r0) / (rOut - r0)).coerceIn(0.0, 1.0).let { Math.pow(it, 1.6) }
-        // bras (repère de l'axe 0) : côtés évasés
-        // (part de l'intérieur du cercle r0, pour le croiser franchement : sinon
-        // le bras et l'anneau r0–r1 ne forment qu'une seule pièce)
-        val side = (0..40).map { k -> val x = r0 - 0.02 + (1.02 - r0 + 0.02) * k / 40; Coordinate(x, armHalf(x)) }
-        val axes = (0 until 4).map { it * PI / 2 }
-        val diagonals = (0 until 4).map { PI / 4 + it * PI / 2 }
-        val lines = mutableListOf<Pair<LineString, String>>()
-        val r4 = 0.875       // subdivision de la couronne extérieure
-        for ((r, cl) in listOf(r0 to "second", r1 to "struct", r2 to "second", r3 to "struct", r4 to "second")) lines.add(sCirc(o, r, 720) to cl)
-        for (a in axes) {
-            lines.add((sRotate(sLine(side), a) as LineString) to "struct")
-            lines.add((sRotate(sLine(side.map { Coordinate(it.x, -it.y) }), a) as LineString) to "struct")
-            lines.add((sRotate(sLine(listOf(o, Coordinate(r0, 0.0))), a) as LineString) to "fine")
-        }
-        // lancette diagonale (repère de la diagonale) : côtés droits, tête en arc brisé
-        val a0 = atan2(hb - arcC.y, spring - arcC.x)
-        val a1 = atan2(0.0 - arcC.y, apex - arcC.x)
-        val head = (0..24).map { k -> val t = a0 + (a1 - a0) * k / 24; Coordinate(arcC.x + arcR * cos(t), arcC.y + arcR * sin(t)) }
-        val lancet = listOf(
-            sLine(listOf(Coordinate(r1, hb), Coordinate(spring, hb))), sLine(listOf(Coordinate(r1, -hb), Coordinate(spring, -hb))),
-            sLine(head), sLine(head.map { Coordinate(it.x, -it.y) })
-        )
-        val panel = listOf(sLine(listOf(Coordinate(r3, hp), Coordinate(1.02, hp))), sLine(listOf(Coordinate(r3, -hp), Coordinate(1.02, -hp))))
-        for (a in diagonals) for (ln in lancet + panel) lines.add((sRotate(ln, a) as LineString) to "second")
-        // séparations entre bras et diagonale (à 22,5° des axes), de l'anneau r1 au bord
-        for (k in 0 until 8) {
-            val a = PI / 8 + k * PI / 4
-            lines.add(sLine(listOf(sPolar(r1, a), sPolar(1.02, a))) to "second")
-        }
-        val faces = sArrangement(lines.map { it.first })
-        for (f in faces) {
-            val p = f.interiorPoint.coordinate
-            val r = hypot(p.x, p.y)
-            val a = atan2(p.y, p.x)
-            // repère de l'axe le plus proche, puis de la diagonale la plus proche
-            val ka = sRound(a / (PI / 2)) * (PI / 2)
-            val xa = p.x * cos(-ka) - p.y * sin(-ka)
-            val ya = p.x * sin(-ka) + p.y * cos(-ka)
-            val kd = sRound((a - PI / 4) / (PI / 2)) * (PI / 2) + PI / 4
-            val xd = p.x * cos(-kd) - p.y * sin(-kd)
-            val yd = p.x * sin(-kd) + p.y * cos(-kd)
-            val inArm = r > r0 && abs(ya) < armHalf(xa)
-            val inLancet = r > r1 && abs(yd) < hb && (xd < spring || hypot(xd - arcC.x, abs(yd) - arcC.y) < arcR)
-            val inPanel = r > r3 && abs(yd) < hp
-            val role = when {
-                r < r0 -> "cen0"
-                inArm -> if (r < r3) "cross" else "cen1@armEnd"      // étiquettes : voir RosacePalette.overrides
-                r < r1 -> "cen1"
-                inLancet -> "acc@lancet"
-                inPanel -> if (r < r4) "acc@panel" else "out1@panelEnd"
-                r < r2 -> "mid0"
-                r < r3 -> {
-                    // pièce centrée sur une diagonale (au-delà de la tête de la lancette)
-                    val cc = f.centroid.coordinate
-                    val ac = atan2(cc.y, cc.x)
-                    val dd = ac - (sRound((ac - PI / 4) / (PI / 2)) * (PI / 2) + PI / 4)
-                    if (abs(dd) < 5.0 * PI / 180) "out1@diagonal" else "out1"
-                }
-                r < r4 -> "out0"
-                else -> "deepBig"
-            }
-            add(f, role)
-        }
-        // Les côtés des bras partent de l'intérieur du cercle r0 pour le
-        // découpage ; leur plomb, lui, s'arrête au cercle (sans quoi il entre
-        // dans le médaillon central en quatre paires de chicots).
-        val centreDisc = sPoint(o).buffer(r0, 720)
-        val leadLines = lines.flatMap { (ln, cl) ->
-            if (cl == "struct") sLineStrings(sDiff(ln, centreDisc)).map { it to cl } else listOf(ln to cl)
-        }
-        addClassLeads(leadLines, mapOf("struct" to 2.2, "second" to 1.0))
-    }
-
-    // ------------------------------------------------------------ C2 — Croix fleurie
-
     /**
      * C2 « Croix fleurie » (briefs du 17 nov. 2026 ; prototype Python
      * /home/claude/kt/cdesign/c2b.py, planche « affinage 3 »). Unités du
@@ -765,21 +441,21 @@ class StyledRosace private constructor(val style: Style, val rotations: Int,
      *   traverse la bordure et se termine en or. Dans chaque pétale, une
      *   FLAMME (amande dissymétrique, plus large près de la base) ; une
      *   nervure sur la diagonale ; un arc à 0,60 coupe la bande du pétale.
-     * - Or : calyx = false (version B) → base de la flamme jusqu'à 0,36 ;
-     *   calyx = true (version A) → les pétales partent de 0,19, dans la
-     *   couronne, et sont dorés jusqu'à 0,30 (calice).
+     * - Or (version A, « calice ») : les pétales partent de 0,19, dans la
+     *   couronne, et sont dorés jusqu'à 0,30 (calice). (La version B « or
+     *   discret », base de la flamme dorée jusqu'à 0,36, a été retirée le
+     *   10 déc. 2026.)
      * - Fond : rayons à ±22,5° des diagonales, arc à 0,64 ; au-delà, bleu
      *   un peu plus profond (« fieldOuter »). Bordure : rayons tous les 15°.
      * Plombs : structure 2,2 (croix, couronne, bordure) ; contour des pétales
      * 1,6 ; cercle du disque central 1,2 ; joints 0,6 (FINE).
      * Rôles et étiquettes : cen0@host (disque central), cross,
-     * cen1 (couronne dorée), cen1@calyx (calice, version A),
-     * gold@flameBase (base dorée de la flamme, version B), gold@petalTip
+     * cen1 (couronne dorée), cen1@calyx (calice), gold@petalTip
      * (pointe dans la bordure), mid1@petal (bande du pétale), mid0@flame
      * (flamme), out0 (fond intérieur), out1@fieldOuter (fond extérieur),
      * deepBig (bordure). Voir RosacePalettes.MARIAL_C2.
      */
-    private fun buildCrossFlower(calyx: Boolean, shape: CrossFlowerShape = CrossFlowerShape.C2) {
+    private fun buildCrossFlower(shape: CrossFlowerShape = CrossFlowerShape.C2) {
         val o = Coordinate(0.0, 0.0)
         val r0 = 0.12          // disque central (hostie)
         val rOut = 0.965
@@ -788,8 +464,8 @@ class StyledRosace private constructor(val style: Style, val rotations: Int,
         val rMid = 0.64        // arc du fond
         val hw0 = shape.hw0                        // C2 : 0,045
         val hw1 = shape.hw1                        // C2 : 0,135
-        val rP0 = if (calyx) 0.19 else 0.25        // base des pétales
-        val goldR = if (calyx) 0.30 else 0.36      // limite de l'or
+        val rP0 = 0.19                             // base des pétales
+        val goldR = 0.30                           // limite de l'or
         fun armHalf(x: Double) = hw0 + (hw1 - hw0) * ((x - r0) / (rOut - r0)).coerceIn(0.0, 1.0).let { Math.pow(it, shape.flareExponent) }
         fun polyOf(cs: List<Coordinate>): Polygon = SGF.createPolygon((cs + cs[0]).toTypedArray())
         // amande symétrique (deux arcs de cercle) de x0 à x1, demi-largeur w
@@ -826,7 +502,7 @@ class StyledRosace private constructor(val style: Style, val rotations: Int,
             lines.add(rot(sLine(side.map { Coordinate(it.x, -it.y) }), a) to "struct")
         }
         lines.add(sCirc(o, r0, 720) to "second")      // disque central : une seule pièce (hostie)
-        lines.add((if (calyx) sDiff(sCirc(o, rG, 720), allPetals) else sCirc(o, rG, 720)) to "struct")
+        lines.add(sDiff(sCirc(o, rG, 720), allPetals) to "struct")
         lines.add(sDiff(sCirc(o, rB, 720), allPetals) to "struct")
         val goldDisc = sPoint(o).buffer(goldR, 360)
         val deg = PI / 180
@@ -835,9 +511,9 @@ class StyledRosace private constructor(val style: Style, val rotations: Int,
             val cq = rot(core, d)
             lines.add(sLine(pq.exteriorRing.coordinates.toList()) to "motif")
             val coreLine = sLine((cq as Polygon).exteriorRing.coordinates.toList())
-            lines.add((if (calyx) sDiff(coreLine, goldDisc) else coreLine) to "fine")
+            lines.add(sDiff(coreLine, goldDisc) to "fine")
             lines.add(sInter(rot(sLine(listOf(Coordinate(rP0, 0.0), Coordinate(rB + 0.095, 0.0))), d), pq.buffer(0.002)) to "fine")  // nervure
-            lines.add((if (calyx) sInter(arcLine(goldR, d - 0.5, d + 0.5), pq) else sInter(arcLine(goldR, d - 0.4, d + 0.4), cq)) to "fine")
+            lines.add(sInter(arcLine(goldR, d - 0.5, d + 0.5), pq) to "fine")
             lines.add(sDiff(sInter(arcLine(0.60, d - 0.4, d + 0.4), pq), cq) to "fine")
             lines.add(sInter(arcLine(rB, d - 0.2, d + 0.2), pq) to "fine")                 // pointe dorée
             for (s in listOf(1.0, -1.0)) {
@@ -865,9 +541,9 @@ class StyledRosace private constructor(val style: Style, val rotations: Int,
                 r < r0 -> "cen0@host"
                 inArm -> "cross"
                 pet.contains(local) -> when {
-                    calyx && xd < goldR -> "cen1@calyx"
+                    xd < goldR -> "cen1@calyx"
                     r > rB -> "gold@petalTip"
-                    core.contains(local) -> if (!calyx && xd < goldR) "gold@flameBase" else "mid0@flame"
+                    core.contains(local) -> "mid0@flame"
                     else -> "mid1@petal"
                 }
                 r < rG -> "cen1"
@@ -878,7 +554,7 @@ class StyledRosace private constructor(val style: Style, val rotations: Int,
             add(f, role)
         }
         // Les côtés des bras partent de l'intérieur du cercle r0 pour le
-        // découpage ; leur plomb s'arrête au cercle (comme dans buildContemporary).
+        // découpage ; leur plomb s'arrête au cercle.
         val centreDisc = sPoint(o).buffer(r0, 720)
         val leadLines = lines.flatMap { (g, cl) ->
             val gg = if (cl == "struct") sDiff(g, centreDisc) else g
@@ -887,69 +563,7 @@ class StyledRosace private constructor(val style: Style, val rotations: Int,
         addClassLeads(leadLines, mapOf("struct" to 2.2, "motif" to 1.6, "second" to 1.2))
     }
 
-    // ------------------------------------------------------------ E — Art nouveau
-
-    /**
-     * E, Art nouveau (brief du 2 nov. 2026), tout en plomb : des FLAMMES (une
-     * « gloire »), pas une fleur.
-     * - n bandes courbes partent du médaillon et tournent toutes dans le même
-     *   sens jusqu'au bord (symétrie de rotation : un mouvement, pas un
-     *   miroir) ; leur frontière est une courbe en S (coup de fouet) ;
-     * - dans chaque bande, une seconde ligne quitte un bord, traverse la bande
-     *   et rejoint l'autre bord en s'y raccordant tangentiellement : elle
-     *   partage la bande en deux flammes imbriquées, l'une claire (large près
-     *   du centre), l'autre sombre (large vers le bord) ;
-     * - deux anneaux (rayons rings) coupent les flammes et donnent la
-     *   hiérarchie : cœur lumineux, couronne médiane, bordure ;
-     * - un médaillon rond, partagé en quatre par une croix discrète.
-     * Réglages : twist (rotation totale d'une bande, en radians), sCurve
-     * (amplitude du S).
-     */
-    private fun buildArtNouveau(twist: Double = 0.45, sCurve: Double = 0.30, rings: Pair<Double, Double> = 0.40 to 0.80) {
-        val n = rotations
-        val s = 2 * PI / n
-        val rm = 0.15         // médaillon
-        val rIn = 0.07        // cœur du médaillon
-        val r1 = 1.02         // les courbes vont au-delà du bord (coupées par le disque)
-        val u0 = 0.12         // la ligne secondaire quitte la frontière k…
-        val u1 = 0.88         // … et rejoint la frontière k + 1
-        fun th(u: Double) = twist * u + sCurve * sin(PI * u)
-        fun smooth(x: Double): Double { val t = x.coerceIn(0.0, 1.0); return t * t * (3 - 2 * t) }
-        val o = Coordinate(0.0, 0.0)
-        val lines = mutableListOf<Pair<LineString, String>>()
-        lines.add(sCirc(o, rm, 480) to "struct")
-        lines.add(sCirc(o, rIn, 240) to "second")
-        for (k in 0 until 4) lines.add(sLine(listOf(sPolar(rIn, k * PI / 2), sPolar(rm, k * PI / 2))) to "second")
-        lines.add(sCirc(o, rings.first, 720) to "second")
-        lines.add(sCirc(o, rings.second, 720) to "second")
-        val us = (0..160).map { it / 160.0 }
-        for (k in 0 until n) {
-            val t0 = k * s
-            lines.add(sLine(us.map { u -> sPolar(rm + (r1 - rm) * u, t0 + th(u)) }) to "struct")
-            lines.add(sLine(us.filter { it in u0..u1 }.map { u -> sPolar(rm + (r1 - rm) * u, t0 + th(u) + s * smooth((u - u0) / (u1 - u0))) }) to "second")
-        }
-        val faces = sArrangement(lines.map { it.first })
-        for (f in faces) {
-            val p = f.interiorPoint.coordinate
-            val r = hypot(p.x, p.y)
-            val a = atan2(p.y, p.x)
-            val u = (r - rm) / (r1 - rm)
-            // position dans la bande : 0 sur la frontière k, 1 sur la frontière k + 1
-            val x = (a - th(u)).mod(s) / s
-            val light = x > smooth((u - u0) / (u1 - u0))
-            val role = when {
-                r < rIn -> "cen0"
-                r < rm -> "cen1"
-                r < rings.first -> if (light) "mid1" else "acc"
-                r < rings.second -> if (light) "mid0" else "out1"
-                else -> if (light) "acc" else "out0"
-            }
-            add(f, role)
-        }
-        addClassLeads(lines, mapOf("struct" to 2.0, "second" to 1.0))
-    }
-
-    /** Plombs épais des dessins C : chaque ligne de classe struct ou second,
+    /** Plombs épais du dessin C2 : chaque ligne de classe struct ou second,
      *  limitée au disque (les plombs fins sont ceux entre les pièces). */
     private fun addClassLeads(lines: List<Pair<LineString, String>>, factors: Map<String, Double>) {
         val disc = sPoint(Coordinate(0.0, 0.0)).buffer(0.965, 720)
@@ -1006,34 +620,6 @@ private abstract class CentreMotif(val n: Int, val rC: Double, val rM: Double) {
 
     fun closed(pts: List<Coordinate>) = pts.dropLast(1) + pts[0]
     fun polygon(pts: List<Coordinate>) = SGF.createPolygon(closed(pts).toTypedArray())
-}
-
-/** B — soufflets flamboyants (dessin d'origine). */
-private class SouffletMotif(n: Int, rC: Double, rM: Double, w2: Double, w3: Double) : CentreMotif(n, rC, rM) {
-    private fun souffle(x0: Double, l: Double, w: Double, m: Int = 40): List<Coordinate> {
-        val r1 = sBez(Coordinate(x0, 0.0), Coordinate(x0 + 0.02 * l, 0.75 * w), Coordinate(x0 + 0.30 * l, w), Coordinate(x0 + 0.55 * l, w), m)
-        val r2 = sBez(Coordinate(x0 + 0.55 * l, w), Coordinate(x0 + 0.78 * l, w), Coordinate(x0 + 0.86 * l, 0.18 * w), Coordinate(x0 + l, 0.0), m)
-        val right = r1 + r2.drop(1)
-        return right.reversed().map { Coordinate(it.x, -it.y) } + right.drop(1)
-    }
-    // (construits sur l'axe h, comme dans le prototype)
-    private val souf = closed(rot(souffle(rC, rM - rC, 0.355 * sin(h) + 0.004), h))
-    private val souf2 = closed(rot(souffle(0.29, 0.21, 0.047), h))
-    private val soufPoly = SGF.createPolygon(souf.toTypedArray()).buffer(0.002)
-    private val souf2Poly = SGF.createPolygon(souf2.toTypedArray()).buffer(0.002)
-    // (mêmes opérations que le prototype, pour un résultat identique)
-    override val lines = listOf(sLine(souf) to w2, sLine(souf2) to w3 * 1.3).flatMap { (ln, w) ->
-        (0 until n).map { i -> (sRotate(ln, i * s) as LineString) to w }
-    }
-    override fun role(p: Coordinate): String {
-        val qa = atan2(p.y, p.x)
-        val pt = sRotate(sPoint(p), -(sRound((qa - h) / s) * s))
-        return when {
-            souf2Poly.contains(pt) -> "mid1"
-            soufPoly.contains(pt) -> "mid0"
-            else -> "acc"   // mouchettes
-        }
-    }
 }
 
 /** Amande (vesica) : deux arcs de cercle de a à b sur l'axe, demi-largeur hw ; anneau fermé. */
@@ -1192,137 +778,5 @@ private class StarMotif(n: Int, rC: Double, rM: Double, w2: Double, w3: Double, 
         val inBranch = side(p, tip, tips[(j + skip) % n], onAxis) > 0 && side(p, tip, tips[(j - skip).mod(n)], onAxis) > 0
         // « mid0@branch » : précisé par branchTag (moitié A, B, ou pièce d'axe)
         return if (inBranch) "mid0@branch" else "acc"
-    }
-}
-
-/**
- * B3 — ANNEAUX ENTRELACÉS. Une chaîne de n anneaux (cercles de pierre) qui
- * se chevauchent deux à deux : chaque chevauchement forme une amande ; entre
- * la chaîne et le médaillon apparaît une étoile aux branches courbes.
- */
-private class RingMotif(n: Int, rC: Double, rM: Double, w2: Double, w3: Double) : CentreMotif(n, rC, rM) {
-    private val d = (rC + rM) / 2 + 0.005                   // rayon des centres des anneaux
-    private val rc = 0.155                                  // rayon d'un anneau
-    private val centres = (0 until n).map { j -> sPolar(d, h + j * s) }
-    override val lines = centres.map { c -> sCirc(c, rc, 192) to w2 }
-    override fun role(p: Coordinate): String {
-        val inRings = centres.count { hypot(p.x - it.x, p.y - it.y) < rc }
-        val r = hypot(p.x, p.y)
-        return when {
-            inRings >= 2 -> "mid0"                             // amandes des chevauchements
-            inRings == 1 -> "out1"                              // anneaux
-            r < d -> "cen1"                                     // étoile autour du médaillon
-            else -> "acc"
-        }
-    }
-}
-
-/**
- * B3 — VRAI ENTRELACS : un guillochis à deux brins, comme dans les pavements
- * cosmatesques des églises romaines et l'ornement chrétien d'Orient. Deux
- * rubans font le tour de la rosace en serpentant autour de n disques : chacun
- * passe tantôt à l'extérieur, tantôt à l'intérieur d'un disque, et ils se
- * croisent entre deux disques. À chaque croisement, un ruban passe DESSUS
- * (ses pièces et ses plombs traversent sans interruption) et l'autre DESSOUS
- * (il s'interrompt sur les bords du premier) ; dessus et dessous alternent
- * le long de chaque ruban. Le motif est en verre et en plomb (pas de pierre) ;
- * la pierre ne garde que les cercles du médaillon et du cercle médian.
- * Construction : arcs de cercle autour de chaque disque, reliés par les
- * tangentes intérieures communes, qui se croisent à mi-chemin. n pair.
- */
-private class InterlaceMotif(n: Int, rC: Double, rM: Double) : CentreMotif(n, rC, rM) {
-    private val d = (rC + rM) / 2 + 0.005                   // rayon des centres des disques
-    private val dd = 2 * d * sin(h)                         // distance entre deux disques voisins
-    private val bw = 0.034                                  // largeur d'un ruban
-    private val rho = minOf(0.075, dd / 2 - bw / 2 - 0.01)  // rayon de la ligne médiane d'un ruban autour d'un disque
-    private val rr = rho - bw / 2 - 0.012                   // rayon d'un disque
-    private val centres = (0 until n).map { j -> sPolar(d, h + j * s) }
-    private val o = Coordinate(0.0, 0.0)
-
-    /** Ligne médiane d'un brin ; first = +1 : passe à l'extérieur du disque 0. */
-    private fun strand(first: Int): List<Coordinate> {
-        val side = (0 until n).map { j -> if (j % 2 == 0) first else -first }
-        val outT = arrayOfNulls<Coordinate>(n)   // point de départ de la tangente vers le disque suivant
-        val inT = arrayOfNulls<Coordinate>(n)    // point d'arrivée de la tangente venant du disque précédent
-        for (j in 0 until n) {
-            val c1 = centres[j]
-            val c2 = centres[(j + 1) % n]
-            val dist = hypot(c2.x - c1.x, c2.y - c1.y)
-            val ux = (c2.x - c1.x) / dist
-            val uy = (c2.y - c1.y) / dist
-            val mx = (c1.x + c2.x) / 2
-            val my = (c1.y + c2.y) / 2
-            var nx = -uy
-            var ny = ux
-            if (nx * mx + ny * my < 0) { nx = -nx; ny = -ny }   // normale vers l'extérieur
-            val cb = 2 * rho / dist
-            val sb = sqrt(1 - cb * cb)
-            val t1 = Coordinate(c1.x + rho * (cb * ux + side[j] * sb * nx), c1.y + rho * (cb * uy + side[j] * sb * ny))
-            outT[j] = t1
-            inT[(j + 1) % n] = Coordinate(2 * mx - t1.x, 2 * my - t1.y)
-        }
-        val pts = mutableListOf<Coordinate>()
-        for (j in 0 until n) {
-            val c = centres[j]
-            val a0 = atan2(inT[j]!!.y - c.y, inT[j]!!.x - c.x)
-            val a1 = atan2(outT[j]!!.y - c.y, outT[j]!!.x - c.x)
-            val radial = atan2(c.y, c.x) + (if (side[j] > 0) 0.0 else PI)   // côté par lequel passer
-            // sens de parcours : celui dont le milieu est du bon côté du disque
-            val ccw = (a1 - a0).mod(2 * PI)
-            val mid = a0 + ccw / 2
-            val sweep = if (cos(mid - radial) > 0) ccw else ccw - 2 * PI
-            for (k in 0..40) {
-                val t = a0 + sweep * k / 40
-                pts.add(Coordinate(c.x + rho * cos(t), c.y + rho * sin(t)))
-            }
-        }
-        return pts + pts[0]
-    }
-
-    private val lineA = sLine(strand(+1))
-    private val lineB = sLine(strand(-1))
-    private val params = BufferParameters(16, BufferParameters.CAP_FLAT, BufferParameters.JOIN_ROUND, 5.0)
-    private val bandA = BufferOp.bufferOp(lineA, bw / 2, params)
-    private val bandB = BufferOp.bufferOp(lineB, bw / 2, params)
-    /** Croisement k : entre les disques k et k + 1 ; A passe dessus si k est pair. */
-    private fun window(k: Int): Geometry {
-        val c1 = centres[k]
-        val c2 = centres[(k + 1) % n]
-        return sPoint(Coordinate((c1.x + c2.x) / 2, (c1.y + c2.y) / 2)).buffer(bw * 1.6, 32)
-    }
-    private val aOver = sUnion((0 until n).filter { it % 2 == 0 }.map { sInter(window(it), sInter(bandA, bandB)) })
-    private val bOver = sUnion((0 until n).filter { it % 2 == 1 }.map { sInter(window(it), sInter(bandA, bandB)) })
-
-    override val lines = emptyList<Pair<LineString, Double>>()
-
-    /** Plombs : bords visibles des rubans (le ruban du dessous s'interrompt),
-     *  disques, et une coupe en travers de chaque ruban au droit de chaque disque. */
-    private val leadLines: List<LineString> by lazy {
-        val edgesA = sDiff(bandA.boundary, bOver)
-        val edgesB = sDiff(bandB.boundary, aOver)
-        val bands = sUnion(listOf(bandA, bandB))
-        val traverses = centres.flatMap { c ->
-            val a = atan2(c.y, c.x)
-            sLineStrings(sInter(sLine(listOf(sPolar(d - 0.25, a), sPolar(d + 0.25, a))), bands))
-        }
-        // Les bords interrompus s'arrêtent sur le bord de l'autre ruban : prolongés
-        // de 0,003 pour le croiser franchement (sinon, à un arrondi près, ils ne
-        // ferment aucune pièce) ; les petits dépassements sont éliminés à la découpe.
-        (sLineStrings(edgesA) + sLineStrings(edgesB) + traverses).map { sExtend(it, 0.003) } + centres.map { sCirc(it, rr, 96) }
-    }
-    override fun cuts(p: Coordinate): List<LineString> = leadLines
-
-    override fun role(p: Coordinate): String {
-        val pt = sPoint(p)
-        return when {
-            centres.any { hypot(p.x - it.x, p.y - it.y) < rr } -> "out1"   // disques
-            aOver.contains(pt) -> "mid0"
-            bOver.contains(pt) -> "mid1"
-            bandA.contains(pt) -> "mid0"
-            bandB.contains(pt) -> "mid1"
-            centres.any { hypot(p.x - it.x, p.y - it.y) < rho } -> "veryPale"   // œil autour du disque
-            hypot(p.x, p.y) < d -> "cen1"
-            else -> "acc"
-        }
     }
 }

@@ -577,8 +577,8 @@ data class RosacePalette(
      *  recette, comme toutes les palettes antérieures (Noël C2 : 0,13, moitié
      *  de la valeur par défaut, pour des blancs moins nuageux). */
     val glassTexture: Double? = null,
-    /** Épaisseur des plombs fins des rosaces (VitrailConfig.fineLeadJointFactor
-     *  et fineLeadNervureFactor) propre à la palette, appliquée si la recette ne
+    /** Épaisseur des plombs fins des rosaces (VitrailConfig.fineLeadFactor)
+     *  propre à la palette, appliquée si la recette ne
      *  les fixe pas ; null = celle du dessin, comme toutes les palettes
      *  antérieures (Noël C2 : 1,2 au lieu de 0,6). */
     val fineLeadFactor: Double? = null,
@@ -675,11 +675,6 @@ data class RosacePalette(
      *  comme une structure unie sur un fond qui vibre (soleil noir, phase 16).
      *  Le relèvement des sombres s'applique toujours. false = comportement actuel. */
     val unlitCross: Boolean = false,
-    /** Pétales en deux matières (dessin C2 ; rouge, 25 nov. 2026) :
-     *  transposition du traitement de la C2 noire V1-BC. null = pétales et
-     *  flammes de la couleur de leur rôle (toutes les palettes antérieures).
-     *  Voir PetalSplit. */
-    val petalSplit: PetalSplit? = null,
     /** Lumière directionnelle (en points, comme lightAmount) appliquée aux
      *  flammes (mid0@flame) quand elles sont exactement de l'or de la
      *  palette, qui sinon n'est jamais éclairé (le calice reste plat).
@@ -840,21 +835,6 @@ data class RosacePalette(
 object RosacePalettes {
     private fun c(hex: String) = ColorRGBa.fromHex(hex)
 
-    /** Rose, grenat et or — VALIDÉE pour Gaudete et Laetare (2 nov. 2026),
-     *  palette de référence des rosaces A, B, C. */
-    val GRENAT_OR = RosacePalette(
-        name = "Rose, grenat et or",
-        outer = c("#6E2238") to c("#7E2C44"),
-        middle = c("#C9879C") to c("#DDA7B6"),
-        centre = c("#F5E6DA") to c("#E9C3CB"),
-        deep = c("#3E1222"),
-        deepBig = c("#561A2D"),
-        accent = c("#9A4A5E"),
-        gold = c("#C9A55A"),
-        cross = c("#F5E6DA"),
-        lead = c("#343436")
-    )
-
     // MARIALE (bleu marial, dévotionnel : hommage à Marie, « couronnée
     // d'étoiles », Ap 12, 1) — « Majesté et lumière », VALIDÉE le 17 nov. 2026
     // pour A, B1 et B2 (briefs de l'autre IA, 14-17 nov.) : outremer au bord,
@@ -891,7 +871,7 @@ object RosacePalettes {
     /** Base commune des palettes mariales (reprise d'Arctic Night, palette
      *  d'essai retirée le 17 nov. 2026) : seules la pierre #D9DAD6 et les plombs
      *  #262B33 servent telles quelles dans les palettes Majesté ;
-     *  MARIAL_C en garde en outre les fonds #0D1B2A, l'accent #3F6699, l'or
+     *  marialC (base de MARIAL_C2) en garde en outre les fonds #0D1B2A, l'accent #3F6699, l'or
      *  #D9BE7A et le très pâle #E8F1F8. */
     private val marialBase = RosacePalette(
         name = "Bleu marial (base)",
@@ -986,18 +966,18 @@ object RosacePalettes {
         "#B0CAE7", "#ACC7E6", "#A7C4E4", "#A3C1E2", "#9FBEE1", "#9BBBDF")
     val MARIAL_MAJESTE_B2 = avecAnneau(marialPair("Bleu marial, majesté et lumière — B2", marialMajesteBord, marialMajesteCoeur, "B2", 0.92, 0.30, false, bCrown = marialCouronneB), marialAnneauB2)
 
-    /** Bleu marial, C (À VALIDER) : croix bleu profond lumineux #24449E sur une rosace de
-     *  bleus clairs, or qui rayonne de la croix (disque doré, « P4 »), cœur
-     *  blanc, bord bleu moyen #4A78B8 ; sans lumière directionnelle. */
-    val MARIAL_C = marialBase.copy(name = "Bleu marial — C",
+    /** Base de MARIAL_C2 : l'ancienne palette mariale de l'ancien dessin C
+     *  (remplacé par C2) : croix bleu profond lumineux #24449E sur une rosace
+     *  de bleus clairs, cœur blanc, bord bleu moyen #4A78B8. */
+    private val marialC = marialBase.copy(name = "Bleu marial — C",
         outer = c("#A8CDE5") to c("#A8CDE5"), middle = c("#DCEBF5") to c("#A8CDE5"),
         centre = c("#F8FAFC") to c("#D9BE7A"), deepBig = c("#4A78B8"), cross = c("#24449E"),
         overrides = mapOf("armEnd" to c("#24449E"), "diagonal" to c("#7DB0D3"), "panelEnd" to c("#DCEBF5"),
             "lancet" to c("#7DB0D3"), "panel" to c("#A8CDE5")))
 
     /** Rosace C2 « Croix fleurie » (dessin CrossFlowerRosaceCompositionSystem,
-     *  briefs du 17 nov. 2026) : PROVISOIRE, pour juger le dessin ; aucun
-     *  arbitrage de couleur. Couleurs de MARIAL_C, plus trois étiquettes du
+     *  briefs du 17 nov. 2026) : d'abord conçue pour juger le dessin.
+     *  Couleurs de marialC, plus trois étiquettes du
      *  dessin : bande des pétales #7AA4DA et flamme #BCD5EE (teintes de la
      *  palette mariale) ; fond extérieur #8EBCDA (mélange OKLab à 60 % de
      *  #A8CDE5 vers #7DB0D3, « profondeur discrète vers le bord »).
@@ -1008,149 +988,13 @@ object RosacePalettes {
     /** C2 bleue VALIDÉE le 8 déc. 2026, telle quelle (croix et bordure
      *  éclairées par la lumière 20 ; essais de croix et de bordure non
      *  éclairées écartés), avec les plombs PLOMB_BLEU. */
-    val MARIAL_C2 = MARIAL_C.copy(name = "Bleu marial — C2 Croix fleurie", lightAmount = 20.0,
+    val MARIAL_C2 = marialC.copy(name = "Bleu marial — C2 Croix fleurie", lightAmount = 20.0,
         // Or (anneau, triangles du calice, pointes) : or soutenu de la C2
-        // verte (25 nov. 2026), au lieu de l'or pâle #D9BE7A de MARIAL_C.
+        // verte (25 nov. 2026), au lieu de l'or pâle #D9BE7A de marialC.
         // Même couleur pour centre.second et gold : jamais éclairé.
-        centre = MARIAL_C.centre.first to c(OR_SOUTENU), gold = c(OR_SOUTENU), lead = c(PLOMB_BLEU),
-        overrides = MARIAL_C.overrides + mapOf("petal" to c("#7AA4DA"), "flame" to c("#BCD5EE"), "fieldOuter" to c("#8EBCDA"),
+        centre = marialC.centre.first to c(OR_SOUTENU), gold = c(OR_SOUTENU), lead = c(PLOMB_BLEU),
+        overrides = marialC.overrides + mapOf("petal" to c("#7AA4DA"), "flame" to c("#BCD5EE"), "fieldOuter" to c("#8EBCDA"),
             "host" to c("#F2E8CE")))
-
-    // PALETTES « ESTHÉTIQUES » (1er nov. 2026 ; Arctic Night
-    // retirée le 17 nov.), ajustées à partir de bases
-    // proposées par Laetitia : centre lumineux, pas de teinte grisée,
-    // saturation modérée ; pierre et plombs choisis pour chaque palette.
-
-    /** Emerald Depths — verts de vitrail et or ; candidate pour revisiter la
-     *  palette verte. Centre et croix en jade pâle, moins blancs que la
-     *  première version (#F2F6EE ; croix #F2F6EE), jugés trop blancs dans B et
-     *  les C. Base : forêt #0C3B2E, dégradé #D4E8DC → #8FC9A8 → #50997A → #2D5F4D. */
-    val EMERALD_DEPTHS = RosacePalette(
-        name = "Emerald Depths",
-        outer = c("#1D5641") to c("#25654D"),
-        middle = c("#5BA27F") to c("#8BC2A3"),
-        centre = c("#D9EADD") to c("#B5D6C0"),
-        deep = c("#0B3326"),
-        deepBig = c("#134434"),
-        accent = c("#3A8063"),
-        gold = c("#D4AE55"),
-        cross = c("#CDE5D4"),
-        veryPale = c("#CBE3D3"),
-        stone = c("#D8CFBD"),
-        lead = c("#28302C")
-    )
-
-    /** Ocean Reverie — sarcelle et vert d'eau, sans seconde couleur (la
-     *  version avec un accent cuivre a été écartée : plus belle sans). Teintes
-     *  de la base telles que données (#14363C ; #CFE6E4 → #7FA8A6 → #335C5A),
-     *  la quatrième obtenue par mélange. */
-    val OCEAN_REVERIE = RosacePalette(
-        name = "Ocean Reverie",
-        outer = c("#335C5A") to c("#3E6765"),
-        middle = c("#7FA8A6") to c("#9FC1BF"),
-        centre = c("#CFE6E4") to c("#A7C7C5"),
-        deep = c("#14363C"),
-        deepBig = c("#1F4346"),
-        accent = c("#598280"),
-        gold = c("#BBD6D4"),
-        cross = c("#CFE6E4"),
-        veryPale = c("#B7D3D1")
-    )
-
-    /** Sunset Reverie — bordeaux, corail et or, centre crème pêche ; pierre
-     *  grès chaud. Base (fond crème #FBE4C9, dégradé #F4C430 → #FFDAB9 →
-     *  #CD5C5C → #800020) réinterprétée : la crème au centre, le bordeaux dans
-     *  les fonds ; teintes adoucies. */
-    val SUNSET_REVERIE = RosacePalette(
-        name = "Sunset Reverie",
-        outer = c("#7A1E2E") to c("#8C2A38"),
-        middle = c("#D27866") to c("#E7A68E"),
-        centre = c("#FCEEDD") to c("#F6D5B8"),
-        deep = c("#4A1420"),
-        deepBig = c("#64192A"),
-        accent = c("#B04A45"),
-        gold = c("#E2B04A"),
-        cross = c("#FCEEDD"),
-        veryPale = c("#F9E3CF"),
-        stone = c("#E2D3BB"),
-        lead = c("#33292A")
-    )
-
-    /** Orchid Shadow — prune presque noire et orchidée, or ancien. À L'ESSAI :
-     *  à comparer avec la palette violette actuelle avant de décider. Base :
-     *  #1A0F1C, dégradé #C8A5C4 → #9B7498 → #6B4A6B → #3D2540, désgrisé. */
-    val ORCHID_SHADOW = RosacePalette(
-        name = "Orchid Shadow",
-        outer = c("#46264C") to c("#55305C"),
-        middle = c("#A86FA6") to c("#C899C4"),
-        centre = c("#F6EDF3") to c("#E6CDE1"),
-        deep = c("#1C1020"),
-        deepBig = c("#2D1A33"),
-        accent = c("#7A4680"),
-        gold = c("#C9A55A"),
-        cross = c("#F6EDF3"),
-        veryPale = c("#EFE0EB"),
-        stone = c("#D6CCC4"),
-        lead = c("#2A2229")
-    )
-
-    // PALETTES LITURGIQUES DES ROSACES A, B, C (2 nov. 2026), d'après les
-    // teintes indicatives proposées par l'autre IA, adaptées. Vert : validée.
-    // Blanc : à l'essai (v2a, v2b) — et C demandera une palette blanche propre,
-    // sa croix ne ressortant que sur un fond soutenu.
-
-    /** Vert, ivoire et or — validée le 2 nov. 2026, REMPLACÉE le 9 nov. 2026
-     *  par VERT_A, VERT_B1, VERT_B2 et VERT_C (une palette par dessin) ;
-     *  conservée pour mémoire, n'est plus proposée dans TemplateProgram.kt.
-     *  Version 2 : plus de profondeur et de
-     *  nuances, sans dominante sauge ni émeraude. Teintes indicatives #174C3B,
-     *  #287653, #559875, #A5C8AD, ivoire #F1EBDD, or ancien #B69550 ; le vert
-     *  clair #A5C8AD (proche de la sauge) n'est pas employé tel quel : il est
-     *  remplacé par #8DBB9C (rôle middle) et #CFE0CC (anneaux clairs) ; l'or
-     *  est éclairci (#BE9C52), un or trop sombre virant au bronze sous le verre.
-     *  Version 1 (#2F6B45, #3C7A4E, #6FA77E…), jugée trop uniforme. */
-    val VERT_IVOIRE_OR = RosacePalette(
-        name = "Vert, ivoire et or",
-        outer = c("#174C3B") to c("#1F5E46"),
-        middle = c("#559875") to c("#8DBB9C"),
-        centre = c("#F1EBDD") to c("#CFE0CC"),
-        deep = c("#123D30"),
-        deepBig = c("#1B5240"),
-        accent = c("#287653"),
-        gold = c("#BE9C52"),
-        cross = c("#F1EBDD"),
-        veryPale = c("#E6ECDD"),
-        lead = c("#2A2E2B")
-    )
-
-    /** Cathédrale — VALIDÉE le 3 nov. 2026 pour A, B1 et B2 : les teintes
-     *  de RosaceSchemes.CATHEDRALE (rosace rayonnante), réparties sur les rôles.
-     *  Couronne extérieure bleue, anneau intermédiaire rouge, trèfles et perles
-     *  or, médaillons ivoire et or ; fonds bleu sombre, fond central des B
-     *  d'un bleu plus clair. Pierre #C9C1B2 (celle de la rayonnante), plombs
-     *  charbon. Pour C : CATHEDRALE_C. */
-    val CATHEDRALE = RosacePalette(
-        name = "Cathédrale",
-        outer = c("#1E3F8F") to c("#24499C"),
-        middle = c("#A3162A") to c("#8E1424"),
-        centre = c("#E3B23C") to c("#A3162A"),
-        deep = c("#1E3F8F"),
-        deepBig = c("#1A2F6B"),
-        accent = c("#2E5AAE"),
-        gold = c("#E3B23C"),
-        cross = c("#E9E2C8"),
-        veryPale = c("#E9E2C8"),
-        stone = c("#C9C1B2"),
-        lead = c("#343436"),
-        leadFine = c("#343436")
-    )
-
-    /** Cathédrale pour C : croix en or. En ivoire, une croix blanche sur du
-     *  bleu et du rouge évoquait un drapeau (écartée le 3 nov. 2026). */
-    val CATHEDRALE_C = CATHEDRALE.copy(
-        name = "Cathédrale — C",
-        cross = c("#E3B23C")
-    )
 
     // ROUGE (Passion, Pentecôte, apôtres, martyrs) — « feu au centre », VALIDÉE
     // le 4 nov. 2026 (versions A2-a, B1-a, B2-a, C-a ; cinq itérations d'après
@@ -1181,7 +1025,7 @@ object RosacePalettes {
     /** Rouge, A (A2-a) : lancettes en dégradé (rubis vers le centre, carmin
      *  aux têtes), pétales écarlate puis rubis, couronne autour de l'oculus en
      *  ambre cuivré, oculus ivoire, ambre et or clair ; trèfles or clair. */
-    val ROUGE_A_4NOV = rougeBase.copy(
+    private val ROUGE_A_4NOV = rougeBase.copy(
         name = "Rouge, feu au centre — A",
         centre = c("#F7E3B0") to c("#E39A35"),
         deep = c("#7A1528"),
@@ -1196,7 +1040,7 @@ object RosacePalettes {
     /** Rouge, B1 (B1-a) : moitiés d'amandes ambre et carmin, les amandes
      *  tournées vers l'ombre en ambre cuivré ; contour or chaud, fond rubis,
      *  médaillon ivoire et or clair. */
-    val ROUGE_B1_4NOV = rougeBase.copy(
+    private val ROUGE_B1_4NOV = rougeBase.copy(
         name = "Rouge, feu au centre — B1",
         middle = c("#D9A441") to c("#7A1528"),
         centre = c("#E8BE5A") to c("#D9A441"),
@@ -1207,7 +1051,7 @@ object RosacePalettes {
     /** Rouge, B2 (B2-a) : moitiés des branches de l'étoile en ambre et ambre
      *  cuivré, rubans grenat, fond rubis, anneau du médaillon carmin (l'or ne
      *  touche pas l'ambre), médaillon ivoire et or clair. */
-    val ROUGE_B2_4NOV = rougeBase.copy(
+    private val ROUGE_B2_4NOV = rougeBase.copy(
         name = "Rouge, feu au centre — B2",
         middle = c("#E39A35") to c("#5C1220"),
         centre = c("#F7E3B0") to c("#7A1528"),
@@ -1270,18 +1114,6 @@ object RosacePalettes {
             .associateWith { c("#EF9F25") })
     }, PLOMB_ROUGE)
 
-    /** Rouge, C (C-a) : croix continue en ambre (extrémités comprises), cœur
-     *  ivoire #F3EBDC (évocation discrète de l'hostie : les deux plombs fins
-     *  y dessinent une croix), disque et abords de la croix en rouge profond,
-     *  lancettes des diagonales écarlate, panneaux du bord en ambre cuivré. */
-    val ROUGE_C = rougeBase.copy(
-        name = "Rouge, feu au centre — C",
-        outer = c("#A61B22") to c("#911820"),
-        middle = c("#7A1528") to c("#7A1528"),
-        centre = c("#F3EBDC") to c("#5C1220"),
-        overrides = mapOf("armEnd" to c("#E39A35"), "panelEnd" to c("#C47A2C"), "lancet" to c("#C62A2A"), "panel" to c("#C47A2C"))
-    )
-
     /** Rouge, C2 « Croix fleurie » — VALIDÉE le 25 nov. 2026 (rubis ; huit
      *  étapes, briefs de l'autre IA ; remplace la R3 provisoire du 18 nov.).
      *  Une seule palette rouge pour la Passion, les martyrs et la Pentecôte.
@@ -1338,28 +1170,6 @@ object RosacePalettes {
         )
     }
 
-    /** Violet : nuit indigo, indigo profond, indigo sombre, indigo violacé,
-     *  indigo moyen, indigo clair, lilas lumineux, lilas moyen, argent
-     *  contrasté (base, reflet), ivoire froid, ivoire froid du cœur de C. */
-    private val violets = listOf("#1B1733", "#2A2350", "#33295E", "#3F3270", "#574A8E", "#7D6FB0",
-        "#C9BDE6", "#9C8FC8", "#83868E", "#CDCED2", "#EEEAF6", "#F2F0F7")
-    private fun violetOf(p: RosacePalette, name: String) = depuisRouge(p, name, violets)
-
-    /** Ancien violet de A, B1, B2 (validé le 6 nov. 2026, remplacé le 30 nov.
-     *  par le violet royal et or : VIOLET_A, VIOLET_B1, VIOLET_B2, plus bas).
-     *  A : lancettes en dégradé d'indigo, couronne de l'oculus lilas, trèfles
-     *  et oculus en argent contrasté. */
-    val VIOLET_A_6NOV = violetOf(ROUGE_A_4NOV, "Violet indigo et argent — A")
-    /** Ancien violet, B1 : moitiés d'amandes lilas et indigo profond, contour
-     *  et médaillon en argent contrasté. */
-    val VIOLET_B1_6NOV = violetOf(ROUGE_B1_4NOV, "Violet indigo et argent — B1")
-    /** Ancien violet, B2 (B2-a) : branches de l'étoile en deux lilas proches,
-     *  rubans nuit indigo, perles en argent. */
-    val VIOLET_B2_6NOV = violetOf(ROUGE_B2_4NOV, "Violet indigo et argent — B2")
-    /** Violet, C (ancienne rosace contemporaine, remplacée par la C2 :
-     *  VIOLET_C2) : croix lilas lumineux, cœur ivoire froid, sans métal. */
-    val VIOLET_C = violetOf(ROUGE_C, "Violet indigo — C")
-
     // NOIR (esthétique : monochrome, gothique, contemporain ; convient aussi aux
     // défunts et à la Toussaint) — VALIDÉE le 8 nov. 2026 : gris bleuté N3-b,
     // sans accent. Même répartition que la famille rouge, argent contrasté comme
@@ -1378,7 +1188,7 @@ object RosacePalettes {
         lumiere10(axesB1(p.copy(middle = c("#CDCED2") to p.middle.second), "#DCDFE3", "#202328"))
     }
     /** Version du 8 nov. (étoile tout en #A9AEB5, sans lumière). */
-    val NOIR_BLEUTE_B2_8NOV = depuisRouge(ROUGE_B2_4NOV, "Gris bleuté (N3-b) — B2", noirsBleutes, c("#E0DBD2"))
+    private val NOIR_BLEUTE_B2_8NOV = depuisRouge(ROUGE_B2_4NOV, "Gris bleuté (N3-b) — B2", noirsBleutes, c("#E0DBD2"))
     /** Noir bleuté B2 — « de l'argent qui brille dans la nuit », VALIDÉE le
      *  26 nov. 2026 (N6). Sur la version du 8 nov. :
      *  - lumière 10 ;
@@ -1396,7 +1206,6 @@ object RosacePalettes {
             overrides = p.overrides + listOf("branchA", "branchRoot", "branchAxis", "branchB", "branchAxisShade")
                 .associateWith { c("#C2C6CC") })
     }
-    val NOIR_BLEUTE_C = depuisRouge(ROUGE_C, "Gris bleuté (N3-b) — C", noirsBleutes, c("#E0DBD2"))
 
     /** Inversion près des axes des grandes amandes de B1 (mécanisme « #axis »
      *  du 11 nov., repris dans le blanc, le violet, le bleu et le rose) : de
@@ -1413,12 +1222,12 @@ object RosacePalettes {
     // VERT (Temps ordinaire) — VALIDÉE le 9 nov. 2026, d'après les briefs de
     // l'autre IA : famille G1 « émeraude et forêt », même répartition que la
     // famille rouge (pierre et plombs du rouge), or pâle et ivoire en contraste.
-    // Remplace VERT_IVOIRE_OR. Choix par dessin : A tel quel ; B1 « A2 »
-    // (amandes émeraude et jade) ; B2 « B2-A » (branches jade clair du côté de
-    // la lumière, émeraude du côté opposé) ; C « C1 » (croix vert pâle).
+    // Choix par dessin : A tel quel ; B1 « A2 » (amandes émeraude et jade) ;
+    // B2 « B2-A » (branches jade clair du côté de la lumière, émeraude du côté
+    // opposé).
     /** G1 : forêt profonde, forêt, vert sombre, émeraude, émeraude moyen,
      *  vert moyen, vert pâle, vert clair, or (base, pâle), ivoire, ivoire du
-     *  cœur de C. Les deux ors ne servent plus qu'à VERT_C (voir vertsG1Ors). */
+     *  cœur de C. Les deux ors sont remplacés dans vertsG1Ors. */
     private val vertsG1 = listOf("#0F2E22", "#154A35", "#1A5A40", "#1F6B4B", "#2E8A5E", "#47A274",
         "#A9D3A8", "#6FB08A", "#BE9C52", "#D9BC7A", "#F1EBDD", "#F3EFE3")
     private fun avec(p: RosacePalette, vararg o: Pair<String, String>) =
@@ -1429,7 +1238,7 @@ object RosacePalettes {
      *  ors du rouge « éclat » : or soutenu #E7B64A (0,135 ; trèfles, six ronds
      *  de l'oculus de A, pastilles, croix du médaillon de B1, étoile du
      *  médaillon de B2) et or chaud #DBA325 (0,145 ; contour des grandes
-     *  amandes de B1). Même clarté qu'avant. VERT_C (ancienne C) inchangée. */
+     *  amandes de B1). Même clarté qu'avant. */
     private val vertsG1Ors = vertsG1.toMutableList().also { it[8] = "#DBA325"; it[9] = OR_SOUTENU }
     val VERT_A = lumiere10(plombs(depuisRouge(ROUGE_A_4NOV, "Vert émeraude et forêt (G1) — A", vertsG1Ors), PLOMB_VERT))
     /** B1 : moitiés des grandes amandes en jade #459675 (ombre #3A7F63) et
@@ -1443,9 +1252,6 @@ object RosacePalettes {
      *  triangles de base), émeraude #4E9A70 du côté opposé. */
     val VERT_B2 = plombs(avec(depuisRouge(ROUGE_B2_4NOV, "Vert émeraude et forêt (G1) — B2", vertsG1Ors),
         "branchAxis" to "#8CC6A2", "branchAxisShade" to "#4E9A70", "branchRoot" to "#8CC6A2"), PLOMB_VERT).let(::lumiere10)
-    /** C : croix vert pâle #98CC9E, extrémités comprises. */
-    val VERT_C = avec(depuisRouge(ROUGE_C, "Vert émeraude et forêt (G1) — C", vertsG1), "armEnd" to "#98CC9E")
-        .copy(cross = c("#98CC9E"))
     /** C2 « Croix fleurie » — VERTE, RETENUE le 25 nov. 2026 (« V4-4 »).
      *  Construite sur la répartition de MARIAL_C2 (c2Palette). Chemin : la
      *  transposition de la bleue (famille G1, claire) était trop pastel à côté
@@ -1565,7 +1371,7 @@ object RosacePalettes {
     // ouvertures voisines, aucune alternance ni placement aléatoire, pas de
     // verre vivant ; lumière 20 du haut (skew 0,35), bas non assombri ;
     // bordure sans lumière ; or modelé (goldLight 4). Remplace le violet
-    // indigo et argent du 6 nov. (VIOLET_A_6NOV, _B1_6NOV, _B2_6NOV). Chemin
+    // indigo et argent du 6 nov. (retiré du code le 9 déc. 2026). Chemin
     // complet : document « Palette violette royale des rosaces 2026-11-30 ».
 
     /** Violet royal et or, A : lobes du centre W2 autour du cœur ivoire,
@@ -1685,26 +1491,6 @@ object RosacePalettes {
         "branchRoot" to "#E8BE5A", "medallionStar" to "#E6CF91")
         .let { it.copy(middle = it.middle.first to c("#E8BE5A"), accent = c("#FFFDF8"), centre = it.centre.first to c("#E6CF91"),
             veryPale = c("#F5F1E7"), lead = noelPlomb, leadFine = noelPlombFin) }
-
-    /** Noël, C (contemporaine), « C1 » : croix en or soutenu (extrémités
-     *  comprises) sur un cœur blanc ; abords en or pâle doux, rond central
-     *  ivoire ; diagonales ivoire soutenu de la base à la pointe, prolongées
-     *  d'ivoire ; panneaux ivoire, bord blanc. */
-    val NOEL_C = RosacePalette(
-        name = "Blanc, ivoire et or (Noël) — C",
-        outer = c("#E6CF91") to c("#E6CF91"),
-        middle = c("#E6CF91") to c("#E6CF91"),
-        centre = c("#FFFFFF") to c("#F5F1E7"),
-        deep = c("#E7D9B9"),
-        deepBig = c("#FFFFFF"),
-        accent = c("#E7D9B9"),
-        gold = c("#E8BE5A"),
-        cross = c("#D9A441"),
-        veryPale = c("#F5F1E7"),
-        stone = noelPierre, lead = noelPlomb, leadFine = noelPlombFin,
-        overrides = mapOf("armEnd" to c("#D9A441"), "panelEnd" to c("#FFFFFF"), "lancet" to c("#E7D9B9"),
-            "panel" to c("#F5F1E7"), "diagonal" to c("#F5F1E7"))
-    )
 
     /** Noël, C2 (croix fleurie) — blanc, ivoire et or — VALIDÉE le 1er déc.
      *  2026 (rendu de référence D5, 21 étapes). Le blanc domine, l'or vient en
@@ -1833,11 +1619,6 @@ object RosacePalettes {
                 "branchAxis" to "#F5C4D0", "branchAxisShade" to "#EFA5BA", "branchRoot" to "#F5C4D0").mapValues { c(it.value) })
     }
 
-    /** Les trois rosaces roses validées avec leur dessin (export « d »). */
-    val ROSE_FINALE: List<Triple<String, String, RosacePalette>> by lazy {
-        listOf(Triple("ROSE_A", "A", ROSE_A), Triple("ROSE_B1", "B1", ROSE_B1), Triple("ROSE_B2", "B2", ROSE_B2))
-    }
-
     /** Ornement en verre clair (76 mm, impression UV opaque ; VALIDÉ le 3 nov.
      *  2026) : seuls la pierre et les plombs comptent, les pièces restent vides
      *  (VitrailConfig.rosaceClearGlass). Pierre ET plombs du même ivoire, à la
@@ -1887,10 +1668,9 @@ object RosacePalettes {
      *  Exportée en entier par la touche « d » (TemplateProgram), dans
      *  exports/collection/<Palette>_<Dessin>.png. Triplets (nom de fichier,
      *  dessin « A » / « B1 » / « B2 » / « C2 », palette).
-     *  La C2 noire n'est pas une RosacePalette (réglages de C2Noir.kt :
-     *  C2NoirGlassStudy.c2NoireReference, croix argent foncé et lumière 10,
-     *  validée le 9 déc. 2026) : elle est ajoutée par la touche « d » sous le
-     *  nom Noir_C2.
+     *  La C2 noire n'est pas une RosacePalette (C2Noire.recette, C2Noir.kt :
+     *  croix argent foncé et lumière 10, validée le 9 déc. 2026) : elle est
+     *  ajoutée par exportCollection (Collection.kt) sous le nom Noir_C2.
      *  Toute nouvelle version validée doit remplacer l'ancienne ICI, pour que
      *  l'export reste à jour. */
     val COLLECTION: List<Triple<String, String, RosacePalette>> by lazy {
@@ -1910,10 +1690,6 @@ object RosacePalettes {
             Triple("Rose_A", "A", ROSE_A), Triple("Rose_B1", "B1", ROSE_B1),
             Triple("Rose_B2", "B2", ROSE_B2), Triple("Rose_C2", "C2", ROSE_C2))
     }
-
-    val ALL = listOf(GRENAT_OR, CATHEDRALE, CATHEDRALE_C, EMERALD_DEPTHS, OCEAN_REVERIE, SUNSET_REVERIE, ORCHID_SHADOW, VERT_IVOIRE_OR, NOEL_A, NOEL_B1, NOEL_B2, NOEL_C, ROUGE_A, ROUGE_B1, ROUGE_B2, ROUGE_C, ROUGE_C2, VIOLET_A, VIOLET_B1, VIOLET_B2, VIOLET_C,
-        NOIR_BLEUTE_A, NOIR_BLEUTE_B1, NOIR_BLEUTE_B2, NOIR_BLEUTE_C, VERT_A, VERT_B1, VERT_B2, VERT_C, VERT_C2,
-        MARIAL_MAJESTE_A, MARIAL_MAJESTE_B1, MARIAL_MAJESTE_B2, MARIAL_C, MARIAL_C2, VIOLET_C2, NOEL_C2, ROSE_C2)
 
     /** Pierre sombre : un anthracite, comme les pierres volcaniques (pierre de
      *  Volvic) ou un remplage vu à contre-jour. S'emploie avec
@@ -1943,8 +1719,7 @@ fun applyRosaceColors(guide: RosaceGuide, cellColors: MutableList<ColorRGBa>, sc
                     palette.copy(lightAmount = palette.flowerLight)
                 else if (palette.unlitBorder && p.role.substringBefore('@') == "deepBig") palette.copy(lightAmount = 0.0)
                 else palette, p.polygon) { pal ->
-                pal.petalSplit?.let { petalSplitColor(it, p.role, p.polygon) }
-                    ?: (if (pal.symQualifiers) symmetricOverride(pal, p.role, p.polygon) else null)
+                (if (pal.symQualifiers) symmetricOverride(pal, p.role, p.polygon) else null)
                     ?: (if (pal.ringGradient.isNotEmpty() && p.role == "cen1") ringGradientColor(pal.ringGradient, p.polygon) else null)
                     ?: pal.colorOfRole(p.role) }
                 .let { col ->
@@ -2035,7 +1810,7 @@ fun applyRosaceColors(guide: RosaceGuide, cellColors: MutableList<ColorRGBa>, sc
  *  brillante (« ridge », largeur « ridgeWidth » en fraction de la
  *  demi-largeur) longe l'axe, légèrement décalée vers la facette éclairée.
  *  Purement multiplicatif, comme tout le shader (aucun blanc ajouté).
- *  flipY : sens vertical de c_boundsPosition (comme C2_SHADE_FLIP_Y) ; si
+ *  flipY : sens vertical de c_boundsPosition dans le shader ; si
  *  la facette claire se trouve du côté opposé à la lumière, passer à true. */
 data class StarBevel(
     val facet: Double = 0.12,
@@ -2043,35 +1818,6 @@ data class StarBevel(
     val ridgeWidth: Double = 0.14,
     val flipY: Boolean = false
 )
-
-/** Pétales en deux matières, d'après la C2 noire V1-BC (25 nov. 2026) :
- *  - corps : la base du pétale (jusqu'à l'arc 0,60) et la flamme, dans un
- *    même verre (body), qui s'éclaircit en douceur du calice vers les pointes
- *    (bodyLift en clarté OKLab, « smoothstep » entre les rayons 0,18 et 0,50,
- *    comme veinGradient de la noire) ;
- *  - pointes givrées : le reste du pétale (tip) ;
- *  - faces en miroir, comme dans la noire : la face qui regarde le bras
- *    vertical est plus claire de bodyFaces (corps) ou tipFaces (pointes).
- *  Les triangles et l'anneau du calice gardent leur or ; la lumière
- *  directionnelle de la palette s'applique ensuite, comme aux autres pièces. */
-data class PetalSplit(
-    val body: ColorRGBa,
-    val bodyLift: Double,
-    val tip: ColorRGBa,
-    val bodyFaces: Double = 0.04,
-    val tipFaces: Double = 0.06
-)
-
-/** Couleur d'une pièce de pétale (mid1@petal) ou de flamme (mid0@flame)
- *  selon un PetalSplit ; null pour toute autre pièce. */
-internal fun petalSplitColor(s: PetalSplit, role: String, polygon: Polygon): ColorRGBa? {
-    if (role != "mid1@petal" && role != "mid0@flame") return null
-    val p = C2Piece(role, polygon)
-    val face = if (p.lightFace) 0.5 else -0.5
-    if (role == "mid1@petal" && !p.inner) return OkLab.lighten(s.tip, face * s.tipFaces)
-    val t = ((p.r - 0.18) / (0.50 - 0.18)).coerceIn(0.0, 1.0)
-    return OkLab.lighten(s.body, s.bodyLift * t * t * (3 - 2 * t) + face * s.bodyFaces)
-}
 
 /** Couleur de la pierre : celle du RosaceScheme (rosace rayonnante) ou de la
  *  RosacePalette (tous les autres dessins). */
