@@ -106,7 +106,11 @@ fun pol(o: DoubleArray, r: Double, a: Double) = doubleArrayOf(o[0] + r * cos(a),
 object BruitsMug {
     /** Fichier lu au premier usage. Peut être changé avant (chemin relatif à la racine du projet). */
     var fichier = File("data/bruits.txt")
-    val champs: Map<String, NoiseField> by lazy { NoiseField.load(fichier) }
+    val champs: Map<String, NoiseField> by lazy {
+        if (!fichier.exists()) error("Fichier des bruits introuvable : ${fichier.absolutePath}\n" +
+                "Copie bruits.txt dans le dossier « data » à la racine du projet (au même niveau que « src »).")
+        NoiseField.load(fichier)
+    }
     fun champ(cle: String): NoiseField = champs[cle] ?: error("bruit « $cle » absent de ${fichier.path}")
 }
 
